@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#15130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Notre famille</title>
+<style>/*__FONTS__*/</style>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="topbar" id="topbar">
+  <button class="brand" data-go="accueil" aria-label="Retour à l'accueil"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name" id="brandName">Notre famille</span></button>
+  <nav class="nav-desk" aria-label="Vues">
+    <button data-go="arbre">Arbre 3D</button>
+    <button data-go="plan">Plan</button>
+    <button data-go="liste">Liste</button>
+    <button data-go="galerie">Galerie</button>
+    <button data-go="recherches">Recherches</button>
+  </nav>
+  <div class="top-actions">
+    <button class="search-pill" id="openSearch" aria-label="Rechercher une personne"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+    <button class="btn-glass btn-present" id="openPresent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Présentation</span></button>
+    <button class="icon-btn" id="openHelp" aria-label="Aide et guide"><span aria-hidden="true">?</span></button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Accueil -->
+  <section class="view" id="v-accueil" aria-label="Accueil">
+    <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+    <div class="hero-grain" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="hero-text">
+        <p class="kicker rise" id="heroKicker"></p>
+        <h1 class="hero-title rise d1" id="heroTitle">Notre <em>famille</em></h1>
+        <p class="hero-sub rise d2" id="heroSub"></p>
+        <div class="hero-cta rise d3">
+          <button class="btn-glass btn-lg" data-go="arbre">Entrer dans l'arbre <span aria-hidden="true">→</span></button>
+          <button class="btn-ghost" data-go="plan">Voir le plan</button>
+          <button class="btn-ghost" id="heroPresent">Lancer la présentation</button>
+        </div>
+        <ul class="hero-stats rise d4" id="heroStats"></ul>
+      </div>
+      <figure class="hero-photo rise d2" id="heroPhoto">
+        <div class="hero-photo-frame"><img id="heroImg" alt=""></div>
+        <figcaption id="heroCap"></figcaption>
+      </figure>
+    </div>
+    <button class="whoami" id="whoami"></button>
+  </section>
+
+  <!-- Arbre 3D -->
+  <section class="view" id="v-arbre" aria-label="Arbre en 3D">
+    <div class="stage" id="treeStage"></div>
+    <div class="tree-ui">
+      <div class="gen-rail" id="genRail" aria-label="Aller à une génération"></div>
+      <div class="ctrl-pad" aria-label="Commandes de la caméra">
+        <button class="icon-btn" data-cam="in" aria-label="Zoomer">+</button>
+        <button class="icon-btn" data-cam="out" aria-label="Dézoomer">−</button>
+        <button class="icon-btn" data-cam="up" aria-label="Monter dans l'arbre">↑</button>
+        <button class="icon-btn" data-cam="down" aria-label="Descendre dans l'arbre">↓</button>
+        <button class="icon-btn" data-cam="home" aria-label="Vue d'ensemble">⌂</button>
+      </div>
+      <p class="hint" id="treeHint"></p>
+      <div class="tooltip" id="tip" role="status"></div>
+    </div>
+    <div class="nogl" id="treeNoGL" hidden><p>Ton appareil ne peut pas afficher la 3D.</p><button class="btn-glass" data-go="plan">Voir le plan de l'arbre</button></div>
+  </section>
+
+  <!-- Plan 2D -->
+  <section class="view" id="v-plan" aria-label="Plan de l'arbre">
+    <div class="plan-wrap" id="planWrap"><div class="plan" id="plan"></div></div>
+    <div class="ctrl-pad plan-ctrl">
+      <button class="icon-btn" data-plan="in" aria-label="Zoomer">+</button>
+      <button class="icon-btn" data-plan="out" aria-label="Dézoomer">−</button>
+      <button class="icon-btn" data-plan="fit" aria-label="Tout voir">⤢</button>
+      <button class="icon-btn" data-plan="me" aria-label="Revenir à la personne centrale">◎</button>
+    </div>
+    <p class="hint plan-hint">Glisse pour te déplacer, pince ou molette pour zoomer, touche une carte pour ouvrir la fiche.</p>
+  </section>
+
+  <!-- Liste -->
+  <section class="view page" id="v-liste" aria-label="Liste des personnes">
+    <div class="page-inner">
+      <header class="page-head">
+        <p class="kicker">Tout le monde</p>
+        <h2 class="page-title" id="listTitle">Les personnes de l'arbre</h2>
+      </header>
+      <div class="list-tools">
+        <label class="field"><span class="sr">Filtrer par nom</span><input id="listQ" type="search" placeholder="Filtrer par nom, lieu, métier…" autocomplete="off"></label>
+        <div class="chips" id="listChips" role="group" aria-label="Filtres"></div>
+      </div>
+      <div id="listBody"></div>
+    </div>
+  </section>
+
+  <!-- Galerie 3D -->
+  <section class="view" id="v-galerie" aria-label="Galerie des ancêtres">
+    <div class="stage" id="galStage"></div>
+    <div class="gal-ui">
+      <div class="gal-arrows">
+        <button class="round-btn" id="galPrev" aria-label="Reculer">←</button>
+        <button class="round-btn" id="galNext" aria-label="Avancer">→</button>
+      </div>
+      <div class="gal-caption">
+        <p class="kicker" id="galKicker">Tu marches dans les années</p>
+        <p class="gal-year" id="galYear"></p>
+      </div>
+      <p class="gal-hint" id="galHint"></p>
+      <div class="pill" id="galPill">Ouvrir</div>
+    </div>
+    <div class="nogl" id="galNoGL" hidden><p>Ton appareil ne peut pas afficher la galerie 3D.</p><button class="btn-glass" data-go="liste">Voir la liste</button></div>
+  </section>
+
+  <!-- Recherches -->
+  <section class="view page" id="v-recherches" aria-label="Recherches en cours">
+    <div class="page-inner narrow">
+      <header class="page-head">
+        <p class="kicker">Le carnet de recherche</p>
+        <h2 class="page-title">Pistes et recherches en cours</h2>
+        <p class="lead">Ce qui reste à vérifier, et les personnes à contacter. Si tu sais quelque chose, dis-le à <span class="root-first"></span>&nbsp;!</p>
+      </header>
+      <article class="md" id="pistes"></article>
+      <section class="legend-box">
+        <h3>Comment lire les fiches</h3>
+        <ul>
+          <li><b>Certain</b>&nbsp;: un document a été vu (acte, registre, fichier officiel).</li>
+          <li><b>Probable à … %</b>&nbsp;: un document le suggère, sans le prouver complètement.</li>
+          <li><b>Sans document</b>&nbsp;: l'information vient seulement des souvenirs de famille.</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="Navigation">
+  <button data-go="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Accueil</span></button>
+  <button data-go="arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-6m0 0c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/></svg><span>Arbre</span></button>
+  <button data-go="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span>Plan</span></button>
+  <button data-go="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Liste</span></button>
+  <button id="tabMore" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Plus</span></button>
+</nav>
+<div class="more-menu" id="moreMenu" hidden>
+  <button data-go="galerie">Galerie des ancêtres</button>
+  <button data-go="recherches">Recherches en cours</button>
+  <button id="moreSearch">Rechercher une personne</button>
+  <button id="morePresent">Présentation</button>
+  <button id="moreHelp">Aide et guide</button>
+</div>
+
+<!-- Fiche -->
+<aside class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="fName" hidden>
+  <div class="sheet-grip" id="sheetGrip" aria-hidden="true"></div>
+  <button class="icon-btn sheet-close" id="sheetClose" aria-label="Fermer la fiche">×</button>
+  <div class="sheet-scroll" id="sheetBody"></div>
+</aside>
+
+<!-- Agrandissement des documents -->
+<div class="lightbox" id="lb" role="dialog" aria-modal="true" aria-label="Document agrandi" hidden>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""></div>
+  <div class="lb-bar">
+    <p id="lbCap"></p>
+    <div class="lb-who" id="lbWho"></div>
+    <div class="lb-tools">
+      <button class="icon-btn" id="lbIn" aria-label="Zoomer">+</button>
+      <button class="icon-btn" id="lbOut" aria-label="Dézoomer">−</button>
+      <button class="icon-btn" id="lbClose" aria-label="Fermer">×</button>
+    </div>
+  </div>
+</div>
+
+<!-- Recherche -->
+<div class="search" id="search" role="dialog" aria-modal="true" aria-label="Rechercher une personne" hidden>
+  <div class="search-box">
+    <input id="q" type="search" placeholder="Tape un prénom, un nom, une ville…" autocomplete="off" aria-controls="qRes">
+    <ul id="qRes" role="listbox"></ul>
+    <p class="search-foot">Entrée pour ouvrir · Échap pour fermer</p>
+  </div>
+</div>
+
+<!-- Guide -->
+<div class="guide" id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle" hidden>
+  <div class="guide-card">
+    <div class="guide-art" id="gArt" aria-hidden="true"></div>
+    <p class="kicker" id="gStep"></p>
+    <h2 id="gTitle"></h2>
+    <div id="gText"></div>
+    <div class="guide-dots" id="gDots" aria-hidden="true"></div>
+    <div class="guide-actions">
+      <button class="btn-ghost" id="gSkip">Passer</button>
+      <button class="btn-solid" id="gNext">Suivant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Présentation -->
+<div class="present" id="present" hidden>
+  <div class="present-title" id="pTitleCard"></div>
+  <div class="present-sub" id="pSub" aria-live="polite"></div>
+  <div class="present-bar">
+    <div class="present-progress"><span id="pProg"></span></div>
+    <div class="present-ctrl">
+      <button class="icon-btn" id="pPrev" aria-label="Précédent">⏮</button>
+      <button class="icon-btn" id="pPlay" aria-label="Pause">⏸</button>
+      <button class="icon-btn" id="pNext" aria-label="Suivant">⏭</button>
+      <span class="present-count" id="pCount"></span>
+      <button class="btn-ghost small" id="pRec">● Enregistrer en vidéo</button>
+      <button class="icon-btn" id="pExit" aria-label="Quitter la présentation">×</button>
+    </div>
+  </div>
+  <div class="rec-badge" id="recBadge" hidden>● Enregistrement…</div>
+</div>
+<div class="present-setup" id="presentSetup" role="dialog" aria-modal="true" aria-labelledby="psTitle" hidden>
+  <div class="guide-card">
+    <p class="kicker">Mode présentation</p>
+    <h2 id="psTitle">Raconter la famille</h2>
+    <p>La caméra vole d'une personne à l'autre, avec son nom, ses dates et ce que l'on sait d'elle. Idéal sur une télévision ou un vidéoprojecteur.</p>
+    <div class="ps-options" role="radiogroup" aria-label="Durée">
+      <label><input type="radio" name="ps" value="court" checked> <span><b>Visite courte</b><small id="psCourt"></small></span></label>
+      <label><input type="radio" name="ps" value="complet"> <span><b>Visite complète</b><small id="psComplet"></small></span></label>
+    </div>
+    <p class="small-print">Pendant la présentation&nbsp;: <b>→</b> suivant, <b>←</b> précédent, <b>Espace</b> pause, <b>Échap</b> quitter. Une télécommande de présentation fonctionne aussi.</p>
+    <div class="guide-actions">
+      <button class="btn-ghost" id="psCancel">Annuler</button>
+      <button class="btn-ghost" id="psRecord">Créer une vidéo</button>
+      <button class="btn-solid" id="psStart">Commencer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2em;color:#fff">Ce site a besoin de JavaScript.</p></noscript>
+<script>/*__JS__*/</script>
+</body>
+</html>

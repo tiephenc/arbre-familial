@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éditeur de l'arbre</title>
+<style>
+  :root { --bg:#15130f; --bg2:#1d1a15; --bg3:#27231c; --ink:#f4eee3; --mut:rgba(244,238,227,.62); --line:rgba(244,238,227,.14); --gold:#e2b46a; --ok:#8fc27a; --err:#e07a6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 18px; background:rgba(21,19,15,.95); border-bottom:1px solid var(--line); }
+  header h1 { font:400 24px Georgia,serif; margin:0 12px 0 0; }
+  .tabs { display:flex; gap:4px; }
+  .tabs button, .btn { min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:none; cursor:pointer; }
+  .tabs button[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .btn:hover { border-color:var(--mut); }
+  .btn.gold { background:var(--gold); color:#1d1507; border-color:var(--gold); font-weight:600; }
+  .btn.danger { color:var(--err); border-color:rgba(224,122,107,.4); }
+  .btn.small { min-height:32px; padding:0 10px; font-size:13px; }
+  .spacer { flex:1; }
+  main { display:grid; grid-template-columns:320px 1fr; min-height:calc(100vh - 66px); }
+  aside { border-right:1px solid var(--line); padding:14px; position:sticky; top:66px; height:calc(100vh - 66px); overflow:auto; }
+  aside input { width:100%; min-height:42px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--bg2); margin-bottom:10px; }
+  .plist button { display:block; width:100%; text-align:left; padding:8px 10px; border-radius:10px; border:0; background:none; cursor:pointer; }
+  .plist button:hover { background:var(--bg3); }
+  .plist button[aria-current=true] { background:rgba(226,180,106,.14); outline:1px solid rgba(226,180,106,.5); }
+  .plist small { display:block; color:var(--mut); font-size:12.5px; }
+  section.panel { padding:22px 30px 80px; max-width:980px; }
+  h2 { font:400 34px Georgia,serif; margin:0 0 4px; }
+  h3 { font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin:28px 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  label { display:grid; gap:4px; font-size:13.5px; color:var(--mut); }
+  input[type=text], input[type=url], input[type=search], select, textarea { min-height:42px; padding:8px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg2); color:var(--ink); width:100%; }
+  textarea { min-height:110px; resize:vertical; }
+  .hint { color:var(--mut); font-size:13px; margin:4px 0 0; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .card { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 6px 4px 12px; border-radius:999px; background:var(--bg3); border:1px solid var(--line); font-size:14px; }
+  .chip button { border:0; background:none; cursor:pointer; color:var(--mut); width:26px; height:26px; border-radius:50%; }
+  .chip button:hover { background:rgba(255,255,255,.08); color:var(--ink); }
+  .linkbtn { border:0; background:none; color:var(--gold); cursor:pointer; text-decoration:underline; padding:0; }
+  .media { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .media figure { margin:0; background:var(--bg2); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; }
+  .media img { width:100%; height:130px; object-fit:cover; background:#fff; display:block; }
+  .media figcaption { padding:8px 10px; font-size:13px; color:var(--mut); }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); padding:12px 18px; border-radius:12px; background:var(--ink); color:var(--bg); font-weight:500; opacity:0; transition:opacity .3s; pointer-events:none; max-width:90vw; z-index:20; }
+  .toast.on { opacity:1; } .toast.err { background:var(--err); color:#fff; }
+  dialog { background:var(--bg2); color:var(--ink); border:1px solid var(--line); border-radius:18px; padding:22px; width:min(760px,94vw); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  .cropbox { position:relative; display:inline-block; max-width:100%; cursor:crosshair; }
+  .cropbox img { max-width:100%; max-height:360px; display:block; background:#fff; }
+  .cropbox .ring { position:absolute; border:3px solid var(--gold); border-radius:50%; box-shadow:0 0 0 2000px rgba(0,0,0,.35); pointer-events:none; }
+  .conf-preview { font-size:13.5px; padding:6px 12px; border-radius:999px; background:var(--bg3); display:inline-block; }
+  .empty { color:var(--mut); }
+  .sticky-save { position:sticky; bottom:0; padding:14px 0; background:linear-gradient(transparent, var(--bg) 30%); display:flex; gap:10px; flex-wrap:wrap; }
+  @media (max-width:800px) { main { grid-template-columns:1fr; } aside { position:static; height:auto; max-height:40vh; border-right:0; border-bottom:1px solid var(--line); } section.panel { padding:18px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Éditeur de l'arbre</h1>
+  <div class="tabs" role="group" aria-label="Rubriques">
+    <button data-tab="personnes" aria-pressed="true">Personnes</button>
+    <button data-tab="medias" aria-pressed="false">Photos et documents</button>
+    <button data-tab="sources" aria-pressed="false">Sources</button>
+    <button data-tab="reglages" aria-pressed="false">Réglages</button>
+  </div>
+  <span class="spacer"></span>
+  <button class="btn" id="newPerson">+ Nouvelle personne</button>
+  <button class="btn gold" id="preview">Voir l'aperçu du site</button>
+</header>
+<main>
+  <aside>
+    <input id="q" type="search" placeholder="Chercher une personne…" aria-label="Chercher une personne">
+    <div class="plist" id="plist"></div>
+  </aside>
+  <section class="panel" id="panel"></section>
+</main>
+<dialog id="mediaDlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<datalist id="peopleDL"></datalist>
+<script>
+(() => {
+'use strict';
+let DATA = null, TAB = 'personnes', CUR = null;
+const $ = s => document.querySelector(s);
+const el = (t, c, txt, attrs) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const byId = id => DATA.people.find(p => p.id === id);
+const name = p => p ? ((p.first + ' ' + p.last).trim() || '(sans nom)') : '';
+const yr = d => { const m = (d || '').match(/\d{4}/); return m ? m[0] : ''; };
+const years = p => { const b = p.birt && yr(p.birt.date), d = p.deat && (yr(p.deat.date) || '?'); return b && d ? b + '–' + d : b ? 'né' + (p.sex === 'F' ? 'e' : '') + ' en ' + b : d ? '† ' + d : ''; };
+const label = p => name(p) + (years(p) ? ' (' + years(p) + ')' : '') + ' [' + p.id + ']';
+const idFrom = v => { const m = (v || '').match(/\[(I\d+)\]\s*$/); return m ? m[1] : ''; };
+let tt;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = 'toast', err ? 6000 : 2600); }
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Arbre': '1' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ erreur: 'Réponse illisible' }));
+  if (!r.ok) throw new Error(j.erreur || 'Erreur');
+  return j;
+}
+async function load() { DATA = await api('/api/arbre'); fillDatalist(); renderList(); render(); }
+async function act(path, body, okMsg) {
+  try { const r = await api(path, body); if (okMsg) toast(okMsg); await load(); return r; }
+  catch (e) { toast(e.message, true); throw e; }
+}
+function fillDatalist() {
+  const dl = $('#peopleDL'); dl.textContent = '';
+  DATA.people.forEach(p => dl.appendChild(el('option', null, null, { value: label(p) })));
+}
+
+// ---------------- Liste de gauche ----------------
+function renderList() {
+  const box = $('#plist'); box.textContent = '';
+  const q = norm($('#q').value.trim());
+  DATA.people.filter(p => !q || norm(label(p)).includes(q))
+    .sort((a, b) => (a.last + a.first).localeCompare(b.last + b.first, 'fr'))
+    .forEach(p => {
+      const b = el('button', null, name(p), { 'aria-current': String(p.id === CUR) });
+      b.appendChild(el('small', null, [years(p), p.id].filter(Boolean).join(' · ')));
+      b.addEventListener('click', () => { CUR = p.id; TAB = 'personnes'; syncTabs(); renderList(); render(); });
+      box.appendChild(b);
+    });
+}
+$('#q').addEventListener('input', renderList);
+function syncTabs() { document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === TAB))); }
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { TAB = b.dataset.tab; syncTabs(); render(); }));
+$('#newPerson').addEventListener('click', () => { CUR = 'new'; TAB = 'personnes'; syncTabs(); renderList(); render(); });
+$('#preview').addEventListener('click', async () => {
+  const b = $('#preview'); b.disabled = true; b.textContent = 'Fabrication…';
+  try { await api('/api/apercu', {}); window.open('/apercu', '_blank', 'noopener'); toast('Aperçu à jour.'); }
+  catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = 'Voir l’aperçu du site';
+});
+
+function render() {
+  const pnl = $('#panel'); pnl.textContent = '';
+  if (TAB === 'medias') return renderMedias(pnl);
+  if (TAB === 'sources') return renderSources(pnl);
+  if (TAB === 'reglages') return renderSettings(pnl);
+  if (!CUR) {
+    pnl.append(el('h2', null, 'Bienvenue'), el('p', 'hint', 'Choisis une personne à gauche pour la modifier, ou clique sur « + Nouvelle personne ». Chaque enregistrement garde une copie de sécurité de l’arbre dans le dossier « sauvegardes ».'));
+    const c = el('div', 'card'); c.style.marginTop = '20px';
+    c.append(el('p', null, 'Pour mettre le site en ligne après tes modifications : ferme cette fenêtre, puis double-clique sur « publier.bat ».'));
+    pnl.appendChild(c); return;
+  }
+  renderPerson(pnl, CUR === 'new' ? null : byId(CUR));
+}
+
+// ---------------- Fiche personne ----------------
+function field(lbl, value, attrs) { const l = el('label', null, lbl); const i = el('input', null, null, Object.assign({ type: 'text' }, attrs || {})); i.value = value || ''; l.appendChild(i); return [l, i]; }
+function renderPerson(pnl, p, preset) {
+  const isNew = !p;
+  p = p || { first: '', last: preset && preset.last || '', sex: preset && preset.sex || 'U', birt: null, deat: null, occu: '', conf: '', notes: [], src: [], famc: [], fams: [], obje: [] };
+  pnl.appendChild(el('h2', null, isNew ? 'Nouvelle personne' : name(p)));
+  if (!isNew) pnl.appendChild(el('p', 'hint', 'Identifiant ' + p.id));
+  if (preset && preset.note) pnl.appendChild(el('p', 'hint', preset.note));
+
+  pnl.appendChild(el('h3', null, 'Identité'));
+  const g1 = el('div', 'grid');
+  const [lf, iFirst] = field('Prénoms', p.first, { autocomplete: 'off' });
+  const [ll, iLast] = field('Nom de naissance', p.last, { autocomplete: 'off' });
+  const ls = el('label', null, 'Sexe'); const sSex = el('select'); [['M', 'Homme'], ['F', 'Femme'], ['U', 'Inconnu']].forEach(([v, t]) => { const o = el('option', null, t, { value: v }); if (p.sex === v) o.selected = true; sSex.appendChild(o); }); ls.appendChild(sSex);
+  const [lo, iOccu] = field('Métier', p.occu);
+  g1.append(lf, ll, ls, lo); pnl.appendChild(g1);
+
+  pnl.appendChild(el('h3', null, 'Naissance et décès'));
+  const g2 = el('div', 'grid');
+  const [lbd, iBd] = field('Date de naissance', p.birt && p.birt.fr, { placeholder: 'ex. 2 février 1902, vers 1872, mars 1947' });
+  const [lbp, iBp] = field('Lieu de naissance', p.birt && p.birt.place, { placeholder: 'ex. Nantes, Loire-Atlantique, France' });
+  const [ldd, iDd] = field('Date de décès', p.deat && p.deat.fr);
+  const [ldp, iDp] = field('Lieu de décès', p.deat && p.deat.place);
+  g2.append(lbd, lbp, ldd, ldp); pnl.appendChild(g2);
+  pnl.appendChild(el('p', 'hint', 'Dates acceptées : « 2 février 1902 », « 02/02/1902 », « mars 1947 », « 1947 », « vers 1872 », « avant 1900 », « après 1950 ».'));
+
+  pnl.appendChild(el('h3', null, 'Fiabilité'));
+  const fc = el('div', 'card');
+  const confRow = el('div', 'row');
+  const iConf = el('input', null, null, { type: 'text', placeholder: 'ex. ✅ acte de naissance lu (Paris 14e, acte n°923)' }); iConf.value = p.conf || '';
+  const prev = el('span', 'conf-preview');
+  const upd = () => { const t = iConf.value; const m = t.match(/🟡\s*(\d+)\s*%/); prev.textContent = 'Sur le site : ' + (m ? 'Probable à ' + m[1] + ' %' : t.startsWith('✅') ? 'Certain' : 'Sans document'); };
+  iConf.addEventListener('input', upd); upd();
+  [['✅ Certain (document vu)', '✅ '], ['🟡 Probable (en %)', '🟡 80 % : '], ['Souvenir de famille', '🟡 témoignage'], ['🔴 Hypothèse', '🔴 hypothèse']].forEach(([t, v]) => {
+    const b = el('button', 'btn small', t, { type: 'button' }); b.addEventListener('click', () => { iConf.value = v; iConf.focus(); upd(); }); confRow.appendChild(b);
+  });
+  fc.style.display = 'grid'; fc.style.gap = '10px'; prev.style.justifySelf = 'start';
+  fc.append(confRow, iConf, prev);
+  fc.appendChild(el('p', 'hint', 'Règle : la probabilité ne se fonde que sur des documents. « Souvenir de famille » s’affiche « Sans document ».'));
+  pnl.appendChild(fc);
+
+  pnl.appendChild(el('h3', null, 'Ce que l’on sait'));
+  const ta = el('textarea', null, null, { placeholder: 'Une note par paragraphe (laisse une ligne vide entre deux notes).' });
+  ta.value = (p.notes || []).join('\n\n'); pnl.appendChild(ta);
+
+  pnl.appendChild(el('h3', null, 'Sources'));
+  const srcSel = new Set(p.src || []);
+  const sc = el('div', 'card'); const chips = el('div', 'chips');
+  const drawSrc = () => { chips.textContent = ''; srcSel.forEach(s => { const so = DATA.sources.find(x => x.id === s); const c = el('span', 'chip', so ? so.title.slice(0, 70) : s); const x = el('button', null, '×', { type: 'button', 'aria-label': 'Retirer' }); x.addEventListener('click', () => { srcSel.delete(s); drawSrc(); }); c.appendChild(x); chips.appendChild(c); }); if (!srcSel.size) chips.appendChild(el('span', 'empty', 'Aucune source.')); };
+  drawSrc();
+  const addRow = el('div', 'row'); addRow.style.marginTop = '10px';
+  const ss = el('select'); ss.appendChild(el('option', null, 'Ajouter une source existante…', { value: '' }));
+  DATA.sources.forEach(s => ss.appendChild(el('option', null, s.id + ' · ' + s.title.slice(0, 90), { value: s.id })));
+  ss.addEventListener('change', () => { if (ss.value) { srcSel.add(ss.value); ss.value = ''; drawSrc(); } });
+  const nb = el('button', 'linkbtn', 'ou créer une nouvelle source', { type: 'button' });
+  nb.addEventListener('click', () => { TAB = 'sources'; syncTabs(); render(); });
+  addRow.append(ss, nb); sc.append(chips, addRow); pnl.appendChild(sc);
+
+  const bar = el('div', 'sticky-save');
+  const save = el('button', 'btn gold', isNew ? 'Créer la personne' : 'Enregistrer', { type: 'button' });
+  save.addEventListener('click', async () => {
+    const body = { id: isNew ? null : p.id, first: iFirst.value, last: iLast.value, sex: sSex.value, occu: iOccu.value, conf: iConf.value,
+      birth: { date: iBd.value, place: iBp.value }, death: { date: iDd.value, place: iDp.value },
+      notes: ta.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean), src: [...srcSel] };
+    try {
+      const r = await act('/api/personne', body, isNew ? 'Personne créée.' : 'Enregistré.');
+      if (isNew && preset && preset.after) await preset.after(r.id);
+      CUR = r.id; renderList(); render();
+    } catch (e) { /* message déjà affiché */ }
+  });
+  bar.appendChild(save);
+  if (!isNew) {
+    const del = el('button', 'btn danger', 'Supprimer cette personne', { type: 'button' });
+    del.addEventListener('click', async () => {
+      if (!confirm('Supprimer ' + name(p) + ' de l’arbre ? (une copie de sécurité est gardée)')) return;
+      await act('/api/personne/supprimer', { id: p.id }, 'Personne supprimée.'); CUR = null; render();
+    });
+    bar.appendChild(del);
+  }
+  if (isNew) { pnl.appendChild(bar); iFirst.focus(); return; }
+
+  // ----- Famille -----
+  pnl.appendChild(el('h3', null, 'Parents'));
+  const fam = DATA.fams.find(f => p.famc.includes(f.id));
+  const pc = el('div', 'card'); const pg = el('div', 'grid');
+  const pick = (lbl, cur) => { const l = el('label', null, lbl); const i = el('input', null, null, { type: 'text', list: 'peopleDL', placeholder: 'Tape un nom puis choisis dans la liste' }); i.value = cur ? label(byId(cur) || { id: cur, first: '', last: '' }) : ''; l.appendChild(i); return [l, i]; };
+  const [lfa, iFa] = pick('Père', fam && fam.h); const [lmo, iMo] = pick('Mère', fam && fam.w);
+  pg.append(lfa, lmo); pc.appendChild(pg);
+  const prow = el('div', 'row'); prow.style.marginTop = '10px';
+  const sp = el('button', 'btn small', 'Enregistrer les parents', { type: 'button' });
+  sp.addEventListener('click', () => {
+    const fa = idFrom(iFa.value), mo = idFrom(iMo.value);
+    if ((iFa.value && !fa) || (iMo.value && !mo)) return toast('Choisis le parent dans la liste proposée (ou crée-le d’abord).', true);
+    act('/api/parents', { id: p.id, father: fa, mother: mo }, 'Parents enregistrés.');
+  });
+  const nf = el('button', 'btn small', '+ Créer son père', { type: 'button' });
+  nf.addEventListener('click', () => newRelative(p, 'father'));
+  const nm = el('button', 'btn small', '+ Créer sa mère', { type: 'button' });
+  nm.addEventListener('click', () => newRelative(p, 'mother'));
+  prow.append(sp, nf, nm); pc.appendChild(prow); pnl.appendChild(pc);
+
+  pnl.appendChild(el('h3', null, 'Couples et enfants'));
+  const unions = DATA.fams.filter(f => p.fams.includes(f.id));
+  if (!unions.length) pnl.appendChild(el('p', 'empty', 'Aucun conjoint enregistré.'));
+  unions.forEach(f => {
+    const spId = f.h === p.id ? f.w : f.h, spP = spId && byId(spId);
+    const c = el('div', 'card'); c.style.marginBottom = '10px';
+    const top = el('div', 'row'); top.appendChild(el('b', null, spP ? 'Avec ' + name(spP) : 'Conjoint inconnu'));
+    if (spP) { const go = el('button', 'linkbtn', 'ouvrir', { type: 'button' }); go.addEventListener('click', () => { CUR = spId; renderList(); render(); }); top.appendChild(go); }
+    c.appendChild(top);
+    const g = el('div', 'grid'); g.style.marginTop = '8px';
+    const [l1, md] = field('Date du mariage', f.marr && f.marr.fr); const [l2, mp] = field('Lieu du mariage', f.marr && f.marr.place);
+    g.append(l1, l2); c.appendChild(g);
+    const kids = el('div', 'chips'); kids.style.marginTop = '10px';
+    f.ch.forEach(cid => { const k = byId(cid); if (!k) return; const ch = el('span', 'chip', name(k)); const o = el('button', null, '↗', { type: 'button', 'aria-label': 'Ouvrir' }); o.addEventListener('click', () => { CUR = cid; renderList(); render(); }); ch.appendChild(o); kids.appendChild(ch); });
+    if (!f.ch.length) kids.appendChild(el('span', 'empty', 'Pas d’enfant enregistré.'));
+    c.appendChild(kids);
+    const r = el('div', 'row'); r.style.marginTop = '10px';
+    const sm = el('button', 'btn small', 'Enregistrer le mariage', { type: 'button' });
+    sm.addEventListener('click', () => spId ? act('/api/union', { a: p.id, b: spId, marr: { date: md.value, place: mp.value } }, 'Mariage enregistré.') : toast('Conjoint inconnu : ajoute d’abord le conjoint.', true));
+    const ak = el('button', 'btn small', '+ Créer un enfant', { type: 'button' });
+    ak.addEventListener('click', () => newRelative(p, 'child', f));
+    const lk = el('button', 'btn small', '+ Rattacher un enfant existant', { type: 'button' });
+    lk.addEventListener('click', () => {
+      const v = prompt('Nom de l’enfant (tape le début puis copie la ligne exacte depuis la liste de gauche) :'); if (!v) return;
+      const cand = DATA.people.filter(x => norm(label(x)).includes(norm(v)));
+      if (cand.length !== 1) return toast(cand.length ? 'Plusieurs personnes correspondent : précise.' : 'Personne trouvée.', true);
+      act('/api/parents', { id: cand[0].id, father: f.h, mother: f.w }, name(cand[0]) + ' rattaché(e).');
+    });
+    r.append(sm, ak, lk);
+    if (!f.ch.length) { const rm = el('button', 'btn small danger', 'Retirer ce couple', { type: 'button' }); rm.addEventListener('click', () => confirm('Retirer ce couple ?') && act('/api/union/supprimer', { id: f.id }, 'Couple retiré.')); r.appendChild(rm); }
+    c.appendChild(r); pnl.appendChild(c);
+  });
+  const uc = el('div', 'row'); uc.style.marginTop = '8px';
+  const [lsp, iSp] = pick('Ajouter un conjoint existant', null); lsp.style.flex = '1 1 260px';
+  const asp = el('button', 'btn small', 'Ajouter', { type: 'button' });
+  asp.addEventListener('click', () => { const b = idFrom(iSp.value); if (!b) return toast('Choisis la personne dans la liste.', true); act('/api/union', { a: p.id, b, marr: {} }, 'Couple ajouté.'); });
+  const nsp = el('button', 'btn small', '+ Créer un conjoint', { type: 'button' });
+  nsp.addEventListener('click', () => newRelative(p, 'spouse'));
+  uc.append(lsp, asp, nsp); pnl.appendChild(uc);
+
+  // ----- Médias -----
+  pnl.appendChild(el('h3', null, 'Photos et documents'));
+  const mine = DATA.media.filter(m => p.obje.some(o => o.id === m.id));
+  const mg = el('div', 'media');
+  mine.forEach(m => mg.appendChild(mediaFig(m, p.obje.find(o => o.id === m.id))));
+  const add = el('button', 'btn', '+ Ajouter une photo ou un acte', { type: 'button' });
+  add.addEventListener('click', () => openMedia(null, p.id));
+  pnl.append(mg.children.length ? mg : el('p', 'empty', 'Aucune image.'), add);
+  pnl.appendChild(bar);
+}
+function newRelative(p, rel, fam) {
+  const pnl = $('#panel'); pnl.textContent = ''; CUR = 'new';
+  const preset = {
+    father: { sex: 'M', last: p.last, note: 'Création du père de ' + name(p) + '.', after: async id => { const f = DATA.fams.find(x => p.famc.includes(x.id)); await act('/api/parents', { id: p.id, father: id, mother: f && f.w }); } },
+    mother: { sex: 'F', note: 'Création de la mère de ' + name(p) + '.', after: async id => { const f = DATA.fams.find(x => p.famc.includes(x.id)); await act('/api/parents', { id: p.id, father: f && f.h, mother: id }); } },
+    spouse: { sex: p.sex === 'M' ? 'F' : 'M', note: 'Création du conjoint de ' + name(p) + '.', after: async id => { await act('/api/union', { a: p.id, b: id, marr: {} }); } },
+    child: { last: (fam && fam.h && byId(fam.h) ? byId(fam.h).last : p.last), note: 'Création d’un enfant de ' + name(p) + '.', after: async id => { await act('/api/parents', { id, father: fam && fam.h, mother: fam && fam.w }); } },
+  }[rel];
+  renderPerson(pnl, null, preset);
+}
+
+// ---------------- Médias ----------------
+function mediaFig(m, link) {
+  const f = el('figure'); const i = el('img', null, null, { alt: '', loading: 'lazy' }); i.src = '/preuves/' + encodeURIComponent(m.file);
+  f.append(i, el('figcaption', null, (link && link.prim ? '★ Portrait · ' : '') + (m.accueil ? '⌂ Accueil · ' : '') + (m.cap || m.file)));
+  f.addEventListener('click', () => openMedia(m));
+  return f;
+}
+function renderMedias(pnl) {
+  pnl.append(el('h2', null, 'Photos et documents'), el('p', 'hint', 'Clique sur une image pour modifier sa légende, les personnes liées, le portrait ou la photo d’accueil.'));
+  const add = el('button', 'btn gold', '+ Ajouter une photo ou un acte'); add.addEventListener('click', () => openMedia(null)); pnl.appendChild(add);
+  const g = el('div', 'media'); g.style.marginTop = '16px';
+  DATA.media.forEach(m => g.appendChild(mediaFig(m))); pnl.appendChild(g);
+}
+function openMedia(m, forPerson) {
+  const dlg = $('#mediaDlg'); dlg.textContent = '';
+  dlg.appendChild(el('h2', null, m ? 'Modifier l’image' : 'Ajouter une photo ou un acte'));
+  let dataUrl = null, filename = null, crop = null;
+  const linked = m ? DATA.people.filter(p => p.obje.some(o => o.id === m.id)).map(p => p.id) : (forPerson ? [forPerson] : []);
+  const who = new Set(linked);
+  const curPortrait = m ? (DATA.people.find(p => p.obje.some(o => o.id === m.id && o.prim)) || {}).id : null;
+  if (curPortrait) { const o = byId(curPortrait).obje.find(o => o.id === m.id); crop = o.crop ? o.crop.split(' ').map(Number) : null; }
+  const imgBox = el('div', 'cropbox'); const img = el('img', null, null, { alt: '' }); const ring = el('div', 'ring'); ring.hidden = true; imgBox.append(img, ring);
+  if (m) img.src = '/preuves/' + encodeURIComponent(m.file);
+  if (!m) {
+    const fl = el('label', null, 'Image (photo, scan ou capture d’un acte)'); const fi = el('input', null, null, { type: 'file', accept: 'image/*' }); fl.appendChild(fi); dlg.appendChild(fl);
+    fi.addEventListener('change', () => { const f = fi.files[0]; if (!f) return; filename = f.name; const rd = new FileReader(); rd.onload = () => { dataUrl = rd.result; img.src = dataUrl; }; rd.readAsDataURL(f); });
+  }
+  dlg.appendChild(imgBox);
+  const g = el('div', 'grid'); g.style.marginTop = '12px';
+  const [lc, iCap] = field('Légende', m && m.cap, { placeholder: 'ex. Acte de naissance de Jean MARTIN, Paris 14e, 1902' });
+  const lk = el('label', null, 'Type'); const sk = el('select'); [['document', 'Document (acte, registre…)'], ['photo', 'Photo']].forEach(([v, t]) => { const o = el('option', null, t, { value: v }); if ((m ? m.kind : 'document') === v) o.selected = true; sk.appendChild(o); }); lk.appendChild(sk);
+  g.append(lc, lk); dlg.appendChild(g);
+  dlg.appendChild(el('h3', null, 'Personnes sur cette image'));
+  const chips = el('div', 'chips');
+  const draw = () => { chips.textContent = ''; who.forEach(id => { const p = byId(id); if (!p) return; const c = el('span', 'chip', name(p)); const x = el('button', null, '×', { type: 'button' }); x.addEventListener('click', () => { who.delete(id); draw(); fillPortrait(); }); c.appendChild(x); chips.appendChild(c); }); };
+  const addw = el('input', null, null, { type: 'text', list: 'peopleDL', placeholder: 'Ajouter une personne…' });
+  addw.addEventListener('change', () => { const id = idFrom(addw.value); if (id) { who.add(id); addw.value = ''; draw(); fillPortrait(); } });
+  dlg.append(chips, addw);
+  dlg.appendChild(el('h3', null, 'Portrait'));
+  const lp = el('label', null, 'Utiliser comme portrait (médaillon) de :'); const sp = el('select'); lp.appendChild(sp); dlg.appendChild(lp);
+  const fillPortrait = () => { const cur = sp.value || curPortrait || ''; sp.textContent = ''; sp.appendChild(el('option', null, 'Personne', { value: '' })); who.forEach(id => { const o = el('option', null, name(byId(id)), { value: id }); if (id === cur) o.selected = true; sp.appendChild(o); }); ring.hidden = !sp.value; placeRing(); };
+  sp.addEventListener('change', () => { ring.hidden = !sp.value; placeRing(); });
+  dlg.appendChild(el('p', 'hint', 'Si c’est un portrait, clique sur le visage dans l’image pour le centrer, puis règle la taille du cercle.'));
+  const zl = el('label', null, 'Taille du cercle'); const zr = el('input', null, null, { type: 'range', min: '0.08', max: '1', step: '0.01' }); zr.value = crop ? crop[2] : .35; zl.appendChild(zr); dlg.appendChild(zl);
+  function placeRing() {
+    if (ring.hidden || !img.clientWidth) return;
+    if (!crop) crop = [.5, .3, +zr.value];
+    crop[2] = +zr.value;
+    const W = img.clientWidth, Hh = img.clientHeight, s = crop[2] * W;
+    ring.style.width = ring.style.height = s + 'px'; ring.style.left = (crop[0] * W - s / 2) + 'px'; ring.style.top = (crop[1] * Hh - s / 2) + 'px';
+  }
+  img.addEventListener('load', placeRing); zr.addEventListener('input', placeRing);
+  imgBox.addEventListener('click', e => { if (ring.hidden) return; const r = img.getBoundingClientRect(); crop = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, +zr.value]; placeRing(); });
+  const la = el('label'); la.style.display = 'flex'; la.style.gap = '8px'; la.style.marginTop = '14px'; const ca = el('input', null, null, { type: 'checkbox' }); ca.checked = !!(m && m.accueil); la.append(ca, document.createTextNode('Photo de la page d’accueil du site')); dlg.appendChild(la);
+  const bar = el('div', 'row'); bar.style.marginTop = '18px';
+  const ok = el('button', 'btn gold', m ? 'Enregistrer' : 'Ajouter', { type: 'button' });
+  ok.addEventListener('click', async () => {
+    if (!m && !dataUrl) return toast('Choisis d’abord une image.', true);
+    ok.disabled = true; ok.textContent = 'Enregistrement…';
+    try {
+      await act('/api/media', { id: m ? m.id : null, data: dataUrl, filename, cap: iCap.value, kind: sk.value, who: [...who], portrait: sp.value || null, crop: sp.value ? crop : null, accueil: ca.checked }, 'Image enregistrée.');
+      dlg.close(); render();
+    } catch (e) { ok.disabled = false; ok.textContent = m ? 'Enregistrer' : 'Ajouter'; }
+  });
+  const cancel = el('button', 'btn', 'Annuler', { type: 'button' }); cancel.addEventListener('click', () => dlg.close());
+  bar.append(ok, cancel);
+  if (m) { const del = el('button', 'btn danger', 'Retirer du site', { type: 'button' }); del.addEventListener('click', async () => { if (!confirm('Retirer cette image du site ? (le fichier reste dans le dossier preuves)')) return; await act('/api/media/supprimer', { id: m.id }, 'Image retirée.'); dlg.close(); render(); }); bar.appendChild(del); }
+  dlg.appendChild(bar);
+  draw(); fillPortrait();
+  dlg.showModal();
+}
+
+// ---------------- Sources ----------------
+function renderSources(pnl) {
+  pnl.append(el('h2', null, 'Sources'), el('p', 'hint', 'Une source = un document consulté (acte, registre, fichier, arbre publié, témoignage). Elle est ensuite rattachée aux personnes, dans leur fiche.'));
+  const form = (s) => {
+    const c = el('div', 'card'); c.style.marginBottom = '12px';
+    const [lt, it] = field('Titre', s && s.title, { placeholder: 'ex. Archives de Paris, état civil du 14e, naissances 1902, acte n°923' });
+    const [lu, iu] = field('Lien (facultatif)', s && s.url, { placeholder: 'https://…' });
+    const ln = el('label', null, 'Note (facultatif)'); const tn = el('textarea'); tn.style.minHeight = '60px'; tn.value = (s && s.note) || ''; ln.appendChild(tn);
+    const b = el('button', 'btn small gold', s ? 'Enregistrer ' + s.id : 'Créer la source', { type: 'button' });
+    b.addEventListener('click', () => act('/api/source', { id: s && s.id, title: it.value, url: iu.value, note: tn.value }, 'Source enregistrée.').then(render).catch(() => {}));
+    c.append(lt, lu, ln, b); return c;
+  };
+  pnl.appendChild(el('h3', null, 'Nouvelle source')); pnl.appendChild(form(null));
+  pnl.appendChild(el('h3', null, 'Sources existantes'));
+  DATA.sources.forEach(s => pnl.appendChild(form(s)));
+}
+
+// ---------------- Réglages ----------------
+function renderSettings(pnl) {
+  pnl.append(el('h2', null, 'Réglages du site'));
+  const c = el('div', 'card');
+  const l = el('label', null, 'Personne au tronc de l’arbre (le centre de l’arbre 3D et du plan)');
+  const i = el('input', null, null, { type: 'text', list: 'peopleDL' }); const r = byId(DATA.settings.root); i.value = r ? label(r) : ''; l.appendChild(i);
+  const [lt, it] = field('Titre du site', DATA.settings.title, { placeholder: 'Notre famille' });
+  const b = el('button', 'btn gold', 'Enregistrer', { type: 'button' }); b.style.marginTop = '12px';
+  b.addEventListener('click', () => { const id = idFrom(i.value); if (i.value && !id) return toast('Choisis la personne dans la liste.', true); act('/api/reglages', { root: id, title: it.value }, 'Réglages enregistrés.'); });
+  c.append(l, lt, b); pnl.appendChild(c);
+}
+
+load().catch(e => toast('Impossible de lire l’arbre : ' + e.message, true));
+})();
+</script>
+</body>
+</html>

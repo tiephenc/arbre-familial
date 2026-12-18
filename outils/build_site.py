@@ -1,0 +1,183 @@
+# Construit le site familial à partir de famille.ged et du dossier preuves/.
+#
+#   Site chiffré (à publier) :  python build_site.py ../famille.ged ../preuves ../index.html
+#       le mot de passe est lu dans la variable d'environnement SITE_PASSWORD
+#   Publication (demande le mot de passe) : python build_site.py ../famille.ged ../preuves ../index.html --demander
+#   Aperçu en clair (jamais publié) :  python build_site.py ../famille.ged ../preuves ../apercu.html --apercu
+#
+# Tout le contenu (données, photos, actes, recherches) est chiffré en AES-256-GCM avec une clé
+# dérivée du mot de passe (PBKDF2-SHA256, 600 000 itérations). Sans le mot de passe,
+# le fichier publié ne contient que du texte chiffré illisible.
+import sys, os, re, json, base64, io, unicodedata, datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gedcom as G
+from PIL import Image, ImageOps
+
+ITER = 600_000
+
+
+def img_data(path, kind):
+    im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    im.thumbnail((1600, 1600) if kind == "photo" else (2000, 2000))
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=80 if kind == "photo" else 82, optimize=True, progressive=True)
+    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode(), im.size
+
+
+def font_face(fam, style, weight, fn):
+    b = base64.b64encode(open(os.path.join(HERE, "vendor", "fonts", fn), "rb").read()).decode()
+    return (f"@font-face{{font-family:'{fam}';font-style:{style};font-weight:{weight};font-display:swap;"
+            f"src:url(data:font/woff2;base64,{b}) format('woff2');}}")
+
+
+def three_as_object():
+    """three.module.min.js -> « const THREE = (...)(); » utilisable dans un script classique."""
+    src = open(os.path.join(HERE, "vendor", "three.module.min.js"), encoding="utf-8").read()
+    i = src.rindex("export{")
+    body, exp = src[:i], src[i + len("export{"):src.rindex("}")]
+    pairs = []
+    for item in exp.split(","):
+        item = item.strip()
+        local, name = item.split(" as ") if " as " in item else (item, item)
+        pairs.append(f"{name.strip()}:{local.strip()}")
+    return "const THREE=(function(){\"use strict\";\n" + body + "\nreturn{" + ",".join(pairs) + "};})();"
+
+
+def build_data(ged_path, preuves):
+    root = G.load(ged_path)
+    st = G.settings(root)
+    people, fams, sources, media = {}, {}, {}, []
+    obje = {o.xref: G.obje_view(o) for o in G.records(root, "OBJE")}
+    used = {}
+    for indi in G.records(root, "INDI"):
+        v = G.person_view(indi)
+        def ev(e):
+            return {"date": G.fr_date(e["date"]), "place": e["place"].replace(", France", ""), "y": G.year_of(e["date"])} if e else None
+        d = {"id": v["id"], "first": v["first"], "last": v["last"], "sex": v["sex"],
+             "conf": G.conf_text(v["conf"]), "pct": G.pct_of(v["conf"]),
+             "famc": v["famc"], "fams": v["fams"], "occu": v["occu"],
+             "birth": ev(v["birt"]), "death": ev(v["deat"]),
+             "notes": [n for n in (re.sub(r"[✅🟡🔴]\s*", "", re.sub(r"INSEE id \w+\.\s*", "", t)).strip() for t in v["notes"]) if n],
+             "src": sorted(set(v["src"]), key=lambda s: int(s[1:]) if s[1:].isdigit() else 0),
+             "photo": None}
+        for o in v["obje"]:
+            used.setdefault(o["id"], []).append(v["id"])
+            if o["prim"] and o["id"] in obje and not d["photo"]:
+                crop = [float(x) for x in (o["crop"] or "").split()] or None
+                d["photo"] = {"m": o["id"], "crop": crop}
+        people[v["id"]] = d
+    for f in G.records(root, "FAM"):
+        v = G.fam_view(f)
+        if v["marr"]:
+            v["marr"] = {"date": G.fr_date(v["marr"]["date"]), "place": v["marr"]["place"].replace(", France", ""), "src": v["marr"]["src"]}
+        fams[v["id"]] = v
+    for s in G.records(root, "SOUR"):
+        v = G.source_view(s)
+        sources[v["id"]] = {"title": v["title"], "url": v["url"], "note": v["note"]}
+    hero = None
+    for mid, o in obje.items():
+        p = os.path.join(preuves, o["file"])
+        if not os.path.exists(p):
+            print(f"  ! image introuvable, ignorée : {o['file']}")
+            continue
+        src, (w, h) = img_data(p, o["kind"])
+        m = re.match(r"(\d{4})", os.path.basename(o["file"]))
+        media.append({"id": mid, "src": src, "w": w, "h": h, "kind": "photo" if o["kind"] == "photo" else "document",
+                      "cap": o["cap"], "who": [x for x in used.get(mid, []) if x in people],
+                      "year": int(m.group(1)) if m else None})
+        if o["accueil"] and not hero:
+            hero = mid
+    if not hero:
+        hero = next((m["id"] for m in media if m["kind"] == "photo"), None)
+    pistes_path = os.path.join(os.path.dirname(os.path.abspath(ged_path)), "pistes.md")
+    pistes = open(pistes_path, encoding="utf-8").read() if os.path.exists(pistes_path) else ""
+    root_id = st["root"] if st["root"] in people else next(iter(people), None)
+    return {"root": root_id, "title": st["title"] or "Notre famille", "people": people, "fams": fams,
+            "sources": sources, "media": media, "hero": hero, "pistes": pistes,
+            "built": datetime.date.today().strftime("%d/%m/%Y")}
+
+
+def build_app(data):
+    site = os.path.join(HERE, "site")
+    app = open(os.path.join(site, "app.html"), encoding="utf-8").read()
+    css = open(os.path.join(site, "style.css"), encoding="utf-8").read()
+    fonts = "".join([font_face("Instrument Serif", "normal", 400, "instrument-serif.woff2"),
+                     font_face("Instrument Serif", "italic", 400, "instrument-serif-italic.woff2"),
+                     font_face("Inter", "normal", "400 600", "inter.woff2")])
+    js_dir = os.path.join(site, "js")
+    js_parts = [open(os.path.join(js_dir, f), encoding="utf-8").read() for f in sorted(os.listdir(js_dir)) if f.endswith(".js")]
+    data_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    # Un seul bloc (() => { ... })() : la page du mot de passe a déjà déclaré des constantes
+    # globales ; tout garder dans cette fonction évite les conflits de noms.
+    js = "(() => {\n\"use strict\";\n" + three_as_object() + "\nconst D = " + data_json + ";\n" + "\n".join(js_parts) + "\n})();"
+    js = js.replace("</script", "<\\/script")
+    # str.replace n'interprète rien dans le texte inséré
+    # Typographie française : espace insécable à l'intérieur des guillemets
+    js = js.replace("« ", "«\u00a0").replace(" »", "\u00a0»")
+    app = app.replace("« ", "«\u00a0").replace(" »", "\u00a0»")
+    return app.replace("/*__FONTS__*/", fonts).replace("/*__CSS__*/", css).replace("/*__JS__*/", js)
+
+
+def encrypt(html, password):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from cryptography.hazmat.primitives import hashes
+    pw = unicodedata.normalize("NFC", password.strip()).lower().encode("utf-8")
+    # Sel conservé d'une publication à l'autre : « rester connecté » survit aux mises à jour.
+    # (Le sel n'est pas secret ; seul le vecteur d'initialisation doit changer, il est tiré au hasard.)
+    sel_path = os.path.join(HERE, ".sel")
+    if os.path.exists(sel_path):
+        salt = base64.b64decode(open(sel_path).read().strip())
+    else:
+        salt = os.urandom(16)
+        open(sel_path, "w").write(base64.b64encode(salt).decode())
+    iv = os.urandom(12)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER).derive(pw)
+    ct = AESGCM(key).encrypt(iv, html.encode("utf-8"), None)
+    payload = {"s": base64.b64encode(salt).decode(), "i": base64.b64encode(iv).decode(), "n": ITER,
+               "c": base64.b64encode(ct).decode()}
+    lock = open(os.path.join(HERE, "site_lock.html"), encoding="utf-8").read()
+    return lock.replace("/*__PAYLOAD__*/null", json.dumps(payload))
+
+
+def bump_sw(out_dir):
+    sw = os.path.join(out_dir, "sw.js")
+    if os.path.exists(sw):
+        t = open(sw, encoding="utf-8").read()
+        v = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        t = re.sub(r"const VERSION = '[^']*';", f"const VERSION = '{v}';", t)
+        open(sw, "w", encoding="utf-8", newline="\n").write(t)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) != 3:
+        sys.exit("Usage : python build_site.py famille.ged preuves sortie.html [--apercu]")
+    ged, preuves, out = args
+    apercu = "--apercu" in sys.argv
+    data = build_data(ged, preuves)
+    html = build_app(data)
+    out_dir = os.path.dirname(os.path.abspath(out))
+    os.makedirs(out_dir, exist_ok=True)
+    if apercu:
+        open(out, "w", encoding="utf-8", newline="\n").write(html)
+        print(f"APERÇU EN CLAIR (ne pas publier) : {len(data['people'])} personnes, {len(data['media'])} images -> {out}")
+        return
+    password = os.environ.get("SITE_PASSWORD", "")
+    if not password.strip() and "--demander" in sys.argv:
+        import getpass
+        password = getpass.getpass("Mot de passe de la famille (rien ne s'affiche, c'est normal) : ")
+        if password != getpass.getpass("Retape-le pour vérifier : "):
+            sys.exit("Les deux mots de passe sont différents : rien n'a été publié.")
+    if len(password.strip()) < 6:
+        sys.exit("Mot de passe absent ou trop court (6 caractères au moins) : rien n'a été publié.")
+    page = encrypt(html, password)
+    open(out, "w", encoding="utf-8", newline="\n").write(page)
+    bump_sw(out_dir)
+    print(f"{len(data['people'])} personnes, {len(data['media'])} images, {os.path.getsize(out) // 1024} Ko -> {out}")
+
+
+if __name__ == "__main__":
+    main()

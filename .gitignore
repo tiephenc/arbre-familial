@@ -1,0 +1,14 @@
+# L'arbre en clair ne doit JAMAIS être publié : seul index.html (chiffré) et les fichiers techniques le sont.
+famille.ged
+famille.ged.*
+sauvegardes/
+preuves/
+pistes.md
+apercu.html
+site_public/
+outils/__pycache__/
+outils/archive/
+*.pyc
+.env
+CLAUDE.md
+.playwright-mcp/
