@@ -12,3 +12,5 @@ outils/archive/
 .env
 CLAUDE.md
 .playwright-mcp/
+outils/recherche/
+outils/sources_docs.py

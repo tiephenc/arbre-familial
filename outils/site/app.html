@@ -20,8 +20,8 @@
 <header class="topbar" id="topbar">
   <button class="brand" data-go="accueil" aria-label="Retour à l'accueil"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name" id="brandName">Notre famille</span></button>
   <nav class="nav-desk" aria-label="Vues">
-    <button data-go="arbre">Arbre 3D</button>
-    <button data-go="plan">Plan</button>
+    <button data-go="plan">Arbre</button>
+    <button data-go="arbre">Vue 3D</button>
     <button data-go="liste">Liste</button>
     <button data-go="galerie">Galerie</button>
     <button data-go="recherches">Recherches</button>
@@ -44,8 +44,8 @@
         <h1 class="hero-title rise d1" id="heroTitle">Notre <em>famille</em></h1>
         <p class="hero-sub rise d2" id="heroSub"></p>
         <div class="hero-cta rise d3">
-          <button class="btn-glass btn-lg" data-go="arbre">Entrer dans l'arbre <span aria-hidden="true">→</span></button>
-          <button class="btn-ghost" data-go="plan">Voir le plan</button>
+          <button class="btn-glass btn-lg" data-go="plan">Entrer dans l'arbre <span aria-hidden="true">→</span></button>
+          <button class="btn-ghost" data-go="arbre">L'arbre en 3D</button>
           <button class="btn-ghost" id="heroPresent">Lancer la présentation</button>
         </div>
         <ul class="hero-stats rise d4" id="heroStats"></ul>
@@ -73,19 +73,37 @@
       <p class="hint" id="treeHint"></p>
       <div class="tooltip" id="tip" role="status"></div>
     </div>
-    <div class="nogl" id="treeNoGL" hidden><p>Ton appareil ne peut pas afficher la 3D.</p><button class="btn-glass" data-go="plan">Voir le plan de l'arbre</button></div>
+    <div class="nogl" id="treeNoGL" hidden><p>Ton appareil ne peut pas afficher la 3D.</p><button class="btn-glass" data-go="plan">Voir l'arbre en 2D</button></div>
   </section>
 
   <!-- Plan 2D -->
   <section class="view" id="v-plan" aria-label="Plan de l'arbre">
-    <div class="plan-wrap" id="planWrap"><div class="plan" id="plan"></div></div>
+    <div class="plan-wrap" id="planWrap" tabindex="0" aria-label="Arbre : glisse pour te déplacer, flèches du clavier ou molette pour zoomer"><div class="plan" id="plan"></div></div>
+    <div class="gen-strip" id="genStrip" aria-hidden="true"></div>
+    <div class="plan-bar" role="toolbar" aria-label="Affichage de l'arbre">
+      <div class="seg" role="group" aria-label="Qui afficher">
+        <button data-pmode="ancetres" aria-pressed="true">Ancêtres</button>
+        <button data-pmode="famille" aria-pressed="false">Toute la famille</button>
+      </div>
+      <label class="sel"><span>Couleurs</span>
+        <select id="planColor">
+          <option value="lignee">par lignée</option>
+          <option value="sexe">par sexe</option>
+          <option value="nom">par nom de famille</option>
+          <option value="fiab">par fiabilité</option>
+        </select>
+      </label>
+      <button class="btn-ghost small" id="legendBtn" aria-controls="planLegend" aria-expanded="true">Légende</button>
+      <button class="btn-ghost small" id="planClear" hidden>Tout afficher</button>
+    </div>
+    <aside class="plan-legend" id="planLegend" aria-label="Légende des couleurs"></aside>
     <div class="ctrl-pad plan-ctrl">
       <button class="icon-btn" data-plan="in" aria-label="Zoomer">+</button>
       <button class="icon-btn" data-plan="out" aria-label="Dézoomer">−</button>
       <button class="icon-btn" data-plan="fit" aria-label="Tout voir">⤢</button>
       <button class="icon-btn" data-plan="me" aria-label="Revenir à la personne centrale">◎</button>
     </div>
-    <p class="hint plan-hint">Glisse pour te déplacer, pince ou molette pour zoomer, touche une carte pour ouvrir la fiche.</p>
+    <p class="hint plan-hint">Glisse pour te déplacer, pince ou molette pour zoomer. Touche une personne : sa fiche s’ouvre et son chemin jusqu’à toi s’éclaire.</p>
   </section>
 
   <!-- Liste -->
@@ -144,8 +162,8 @@
 
 <nav class="tabbar" aria-label="Navigation">
   <button data-go="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg><span>Accueil</span></button>
-  <button data-go="arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-6m0 0c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/></svg><span>Arbre</span></button>
-  <button data-go="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span>Plan</span></button>
+  <button data-go="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="3" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M8 12h4m0-6.5v13M12 5.5h4M12 18.5h4"/></svg><span>Arbre</span></button>
+  <button data-go="arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-6m0 0c-4 0-7-2.5-7-6a7 7 0 0 1 14 0c0 3.5-3 6-7 6z"/></svg><span>3D</span></button>
   <button data-go="liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Liste</span></button>
   <button id="tabMore" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Plus</span></button>
 </nav>
@@ -167,8 +185,18 @@
 <!-- Agrandissement des documents -->
 <div class="lightbox" id="lb" role="dialog" aria-modal="true" aria-label="Document agrandi" hidden>
   <div class="lb-stage" id="lbStage"><img id="lbImg" alt=""></div>
+  <aside class="lb-tr" id="lbTrBox" aria-label="Transcription" hidden>
+    <button class="icon-btn lb-tr-x" id="lbTrClose" aria-label="Fermer la transcription">×</button>
+    <p class="kicker" id="lbTrNat"></p>
+    <h3 id="lbTrTitle"></h3>
+    <p class="lb-tr-ref" id="lbTrRef"></p>
+    <a id="lbTrLink" target="_blank" rel="noopener noreferrer">Voir la source en ligne</a>
+    <div class="lb-tr-text" id="lbTrText"></div>
+    <p class="lb-tr-note">[?] = lecture incertaine · […] = passage illisible. L'image fait foi.</p>
+  </aside>
   <div class="lb-bar">
     <p id="lbCap"></p>
+    <button class="btn-ghost small" id="lbTr" aria-controls="lbTrBox" aria-expanded="false" hidden>Lire la transcription</button>
     <div class="lb-who" id="lbWho"></div>
     <div class="lb-tools">
       <button class="icon-btn" id="lbIn" aria-label="Zoomer">+</button>

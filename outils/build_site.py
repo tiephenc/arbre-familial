@@ -16,14 +16,38 @@ import gedcom as G
 from PIL import Image, ImageOps
 
 ITER = 600_000
+try:  # transcriptions des actes (fichier de la recherche, en clair : jamais publié tel quel)
+    from sources_docs import DOCS, BY_FILE as DOCS_BY_FILE
+except ImportError:
+    DOCS, DOCS_BY_FILE = [], {}
 
 
-def img_data(path, kind):
-    im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
-    im.thumbnail((1600, 1600) if kind == "photo" else (2000, 2000))
-    b = io.BytesIO()
-    im.save(b, "JPEG", quality=80 if kind == "photo" else 82, optimize=True, progressive=True)
-    return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode(), im.size
+def prepare(path, kind):
+    """Image affichée en grand : photos débruitées et éclaircies (photo_enh, si OpenCV est installé),
+    documents contrastés et accentués. Aucune IA générative : rien n'est inventé, l'original fait foi."""
+    if kind == "photo":
+        try:
+            from photo_enh import enhance_photo
+            return enhance_photo(path, 1920)
+        except Exception:
+            im = ImageOps.exif_transpose(Image.open(path)).convert("RGB"); im.thumbnail((1920, 1920)); return im
+    from PIL import ImageFilter
+    im = ImageOps.autocontrast(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), cutoff=1)
+    w, h = im.size; k = min(1920 / w, 1920 / h)
+    im = im.resize((round(w * k), round(h * k)), Image.LANCZOS)
+    if k > 1.05:
+        im = im.filter(ImageFilter.UnsharpMask(radius=max(1, k / 2), percent=110, threshold=3))
+    return im
+
+
+def encode(im, size, q):
+    im = im.copy(); im.thumbnail((size, size))
+    b = io.BytesIO(); im.save(b, "WEBP", quality=q, method=6)
+    return b.getvalue()
+
+
+def data_uri(raw):
+    return "data:image/webp;base64," + base64.b64encode(raw).decode()
 
 
 def font_face(fam, style, weight, fn):
@@ -45,7 +69,8 @@ def three_as_object():
     return "const THREE=(function(){\"use strict\";\n" + body + "\nreturn{" + ",".join(pairs) + "};})();"
 
 
-def build_data(ged_path, preuves):
+def build_data(ged_path, preuves, store=None):
+    """store(raw) -> chemin du fichier chiffré ; sans store (aperçu), les images restent dans la page."""
     root = G.load(ged_path)
     st = G.settings(root)
     people, fams, sources, media = {}, {}, {}, []
@@ -82,11 +107,16 @@ def build_data(ged_path, preuves):
         if not os.path.exists(p):
             print(f"  ! image introuvable, ignorée : {o['file']}")
             continue
-        src, (w, h) = img_data(p, o["kind"])
+        kind = "photo" if o["kind"] == "photo" else "document"
+        im = prepare(p, kind)
+        full = encode(im, 1920, 86 if kind == "photo" else 74)
+        th = encode(im, 900 if kind == "photo" else 420, 72)
+        w, h = Image.open(io.BytesIO(full)).size
         m = re.match(r"(\d{4})", os.path.basename(o["file"]))
-        media.append({"id": mid, "src": src, "w": w, "h": h, "kind": "photo" if o["kind"] == "photo" else "document",
+        doc = DOCS_BY_FILE.get(o["file"])
+        media.append({"id": mid, "src": store(full) if store else data_uri(full), "th": data_uri(th), "w": w, "h": h, "kind": kind,
                       "cap": o["cap"], "who": [x for x in used.get(mid, []) if x in people],
-                      "year": int(m.group(1)) if m else None})
+                      "year": int(m.group(1)) if m else None, "doc": doc["id"] if doc else None})
         if o["accueil"] and not hero:
             hero = mid
     if not hero:
@@ -94,8 +124,11 @@ def build_data(ged_path, preuves):
     pistes_path = os.path.join(os.path.dirname(os.path.abspath(ged_path)), "pistes.md")
     pistes = open(pistes_path, encoding="utf-8").read() if os.path.exists(pistes_path) else ""
     root_id = st["root"] if st["root"] in people else next(iter(people), None)
+    used_docs = {m["doc"] for m in media if m["doc"]}
+    docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
+            for d in DOCS if d["id"] in used_docs}
     return {"root": root_id, "title": st["title"] or "Notre famille", "people": people, "fams": fams,
-            "sources": sources, "media": media, "hero": hero, "pistes": pistes,
+            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs,
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 
 
@@ -120,8 +153,7 @@ def build_app(data):
     return app.replace("/*__FONTS__*/", fonts).replace("/*__CSS__*/", css).replace("/*__JS__*/", js)
 
 
-def encrypt(html, password):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+def derive_key(password):
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     from cryptography.hazmat.primitives import hashes
     pw = unicodedata.normalize("NFC", password.strip()).lower().encode("utf-8")
@@ -133,13 +165,40 @@ def encrypt(html, password):
     else:
         salt = os.urandom(16)
         open(sel_path, "w").write(base64.b64encode(salt).decode())
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER).derive(pw), salt
+
+
+def encrypt(html, key, salt):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     iv = os.urandom(12)
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER).derive(pw)
     ct = AESGCM(key).encrypt(iv, html.encode("utf-8"), None)
     payload = {"s": base64.b64encode(salt).decode(), "i": base64.b64encode(iv).decode(), "n": ITER,
                "c": base64.b64encode(ct).decode()}
     lock = open(os.path.join(HERE, "site_lock.html"), encoding="utf-8").read()
     return lock.replace("/*__PAYLOAD__*/null", json.dumps(payload))
+
+
+def media_store(out_dir, key):
+    """Chaque image est chiffrée dans son propre fichier m/<nom>.bin (vecteur d'init. + texte chiffré),
+    chargée seulement quand on la regarde. Le nom dépend de la clé et du contenu : une image inchangée
+    garde son fichier d'une publication à l'autre (rien à renvoyer sur GitHub)."""
+    import hashlib
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    d = os.path.join(out_dir, "m"); os.makedirs(d, exist_ok=True)
+    used = set()
+    def store(raw):
+        name = hashlib.sha256(key + raw).hexdigest()[:24] + ".bin"
+        used.add(name)
+        path = os.path.join(d, name)
+        if not os.path.exists(path):
+            iv = os.urandom(12)
+            open(path, "wb").write(iv + AESGCM(key).encrypt(iv, raw, None))
+        return "m/" + name
+    def clean():
+        for f in os.listdir(d):
+            if f.endswith(".bin") and f not in used:
+                os.remove(os.path.join(d, f))
+    return store, clean
 
 
 def bump_sw(out_dir):
@@ -157,12 +216,11 @@ def main():
         sys.exit("Usage : python build_site.py famille.ged preuves sortie.html [--apercu]")
     ged, preuves, out = args
     apercu = "--apercu" in sys.argv
-    data = build_data(ged, preuves)
-    html = build_app(data)
     out_dir = os.path.dirname(os.path.abspath(out))
     os.makedirs(out_dir, exist_ok=True)
     if apercu:
-        open(out, "w", encoding="utf-8", newline="\n").write(html)
+        data = build_data(ged, preuves)
+        open(out, "w", encoding="utf-8", newline="\n").write(build_app(data))
         print(f"APERÇU EN CLAIR (ne pas publier) : {len(data['people'])} personnes, {len(data['media'])} images -> {out}")
         return
     password = os.environ.get("SITE_PASSWORD", "")
@@ -173,10 +231,13 @@ def main():
             sys.exit("Les deux mots de passe sont différents : rien n'a été publié.")
     if len(password.strip()) < 6:
         sys.exit("Mot de passe absent ou trop court (6 caractères au moins) : rien n'a été publié.")
-    page = encrypt(html, password)
-    open(out, "w", encoding="utf-8", newline="\n").write(page)
+    key, salt = derive_key(password)
+    store, clean = media_store(out_dir, key)
+    data = build_data(ged, preuves, store)
+    open(out, "w", encoding="utf-8", newline="\n").write(encrypt(build_app(data), key, salt))
+    clean()
     bump_sw(out_dir)
-    print(f"{len(data['people'])} personnes, {len(data['media'])} images, {os.path.getsize(out) // 1024} Ko -> {out}")
+    print(f"{len(data['people'])} personnes, {len(data['media'])} images (chiffrées dans m/), page {os.path.getsize(out) // 1024} Ko -> {out}")
 
 
 if __name__ == "__main__":

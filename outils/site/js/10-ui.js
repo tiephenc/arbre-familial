@@ -71,8 +71,8 @@ function renderHome() {
   });
   const hero = M[D.hero];
   if (hero) {
-    $('#heroBg').style.backgroundImage = 'url("' + hero.src + '")';
-    $('#heroImg').src = hero.src; $('#heroImg').alt = hero.cap;
+    const setHero = u => { $('#heroBg').style.backgroundImage = 'url("' + u + '")'; $('#heroImg').src = u; };
+    setHero(hero.th); $('#heroImg').alt = hero.cap; fullSrc(hero).then(setHero);
     $('#heroCap').textContent = hero.cap.split('(')[0].trim();
   } else $('#heroPhoto').hidden = true;
   updateWhoami();
@@ -135,7 +135,7 @@ function openSheet(id, opts = {}) {
     const t = el('div', 'thumbs');
     med.forEach(m => {
       const b = el('button', 'thumb', null, { 'aria-label': 'Agrandir : ' + m.cap });
-      const im = el('img', null, null, { alt: '', loading: 'lazy' }); im.src = m.src;
+      const im = el('img', null, null, { alt: '', loading: 'lazy' }); im.src = m.th;
       b.append(im, el('span', null, m.cap)); b.addEventListener('click', () => openLightbox(m.id));
       t.appendChild(b);
     });
@@ -154,8 +154,8 @@ function openSheet(id, opts = {}) {
   }
   const act = el('div', 'f-actions');
   const btn = (label, fn) => { const b = el('button', 'btn-ghost', label); b.addEventListener('click', fn); act.appendChild(b); };
-  if (VIEW !== 'arbre') btn('Voir dans l’arbre 3D', () => { closeSheet(); show('arbre', { focus: id }); setTimeout(() => openSheet(id, { noFly: true }), 50); });
-  if (VIEW !== 'plan') btn('Voir sur le plan', () => { closeSheet(); show('plan', { focus: id }); });
+  if (VIEW !== 'plan') btn('Voir dans l’arbre', () => { closeSheet(); show('plan', { focus: id }); setTimeout(() => openSheet(id, { noFly: true }), 50); });
+  if (VIEW !== 'arbre') btn('Voir en 3D', () => { closeSheet(); show('arbre', { focus: id }); setTimeout(() => openSheet(id, { noFly: true }), 50); });
   if (viewer() !== id) btn('C’est moi', () => { store.set('moi', id); updateWhoami(); toast('Les liens de parenté sont maintenant calculés par rapport à toi.'); openSheet(id, { noFly: true }); refreshRelations(); });
   body.appendChild(act);
 
@@ -201,8 +201,18 @@ $('#sheetClose').addEventListener('click', closeSheet);
 const LB = { s: 1, x: 0, y: 0, base: 1 };
 function openLightbox(mid) {
   const m = M[mid]; if (!m) return;
-  const img = $('#lbImg'); img.src = m.src; img.alt = m.cap;
+  const img = $('#lbImg'); img.src = m.th; img.alt = m.cap; LB.m = m;
+  fullSrc(m).then(u => { if (LB.m === m) img.src = u; });
   $('#lbCap').textContent = m.cap;
+  const doc = m.doc && D.docs && D.docs[m.doc];
+  $('#lbTr').hidden = !doc; $('#lbTrBox').hidden = true; $('#lbTr').setAttribute('aria-expanded', 'false');
+  if (doc) {
+    $('#lbTrTitle').textContent = doc.t;
+    $('#lbTrRef').textContent = doc.ref;
+    const a = $('#lbTrLink'); a.hidden = !/^https?:/.test(doc.lien || ''); a.href = a.hidden ? '#' : doc.lien;
+    $('#lbTrText').textContent = doc.tr;
+    $('#lbTrNat').textContent = { acte: 'Acte original', index: 'Relevé (pas l\u2019acte lui-même)', photo: 'Photographie', 'témoignage': 'Témoignage familial' }[doc.nature] || '';
+  }
   const who = $('#lbWho'); who.textContent = '';
   m.who.forEach(id => { const b = el('button', null, fullName(P[id])); b.addEventListener('click', () => { closeLightbox(); openSheet(id); }); who.appendChild(b); });
   $('#lb').hidden = false;
@@ -213,7 +223,7 @@ function openLightbox(mid) {
   });
   $('#lbClose').focus();
 }
-function lbApply() { const i = $('#lbImg'); i.style.width = i.naturalWidth + 'px'; i.style.transform = `translate(${LB.x}px, ${LB.y}px) scale(${LB.s})`; }
+function lbApply() { const i = $('#lbImg'); i.style.width = LB.m.w + 'px'; i.style.transform = `translate(${LB.x}px, ${LB.y}px) scale(${LB.s})`; }
 function lbZoom(k, cx, cy) {
   const st = $('#lbStage').getBoundingClientRect();
   cx = cx == null ? 0 : cx - st.left - st.width / 2; cy = cy == null ? 0 : cy - st.top - st.height / 2;
@@ -222,6 +232,8 @@ function lbZoom(k, cx, cy) {
 }
 function closeLightbox() { $('#lb').hidden = true; }
 $('#lbClose').addEventListener('click', closeLightbox);
+$('#lbTr').addEventListener('click', () => { const b = $('#lbTrBox'); b.hidden = !b.hidden; $('#lbTr').setAttribute('aria-expanded', String(!b.hidden)); });
+$('#lbTrClose').addEventListener('click', () => { $('#lbTrBox').hidden = true; $('#lbTr').setAttribute('aria-expanded', 'false'); });
 $('#lbIn').addEventListener('click', () => lbZoom(1.4));
 $('#lbOut').addEventListener('click', () => lbZoom(1 / 1.4));
 (() => {
@@ -269,7 +281,7 @@ function renderSearch() {
 function pickSearch(i) {
   const p = qItems[i]; if (!p) return;
   closeSearch();
-  if (VIEW === 'accueil' || VIEW === 'recherches') show(webglOK() ? 'arbre' : 'plan');
+  if (VIEW === 'accueil' || VIEW === 'recherches') show('plan');
   openSheet(p.id);
 }
 $('#q').addEventListener('input', renderSearch);

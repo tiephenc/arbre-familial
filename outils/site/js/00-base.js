@@ -32,6 +32,7 @@ function rnd(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= 
 // ---------- Personnes ----------
 const fullName = p => p ? ((p.first + ' ' + p.last).trim() || 'Personne inconnue') : 'Personne inconnue';
 const firstName = p => (p.first || '').split(' ')[0] || p.last || '?';
+const shortName = p => p ? ((firstName(p) === '?' ? '' : firstName(p)) + ' ' + (p.last || '')).trim() || 'Personne inconnue' : 'Personne inconnue';
 function initials(p) {
   const a = (p.first || '').trim()[0] || '', b = (p.last || '').trim()[0] || '';
   return (a + b).toUpperCase() || '?';
@@ -64,8 +65,10 @@ function photoOf(p) { return p && p.photo && M[p.photo.m] ? { m: M[p.photo.m], c
 function mediaOf(id) { return D.media.filter(m => m.who.includes(id)); }
 
 // ---------- Couleur et médaillon (DOM) ----------
-const TONES = ['#6b4f3a', '#4f5d47', '#5b4b63', '#7a5a3a', '#3f5560', '#6a4a4a', '#55603e', '#4a4f66'];
-const toneOf = p => TONES[hash(p.last || p.first || 'x') % TONES.length];
+// Fond du médaillon : couleur de la lignée (assombrie) ; anneau : couleur du sexe
+const toneOf = p => shade(BRANCH.color(p.id), .5);
+const SEXC = { M: '#5ea2ef', F: '#ef7fae', U: '#a89f90' };
+const sexColor = p => SEXC[p && p.sex] || SEXC.U;
 function cropBox(img, crop, size) {
   // crop = [cx, cy, s] en fractions de la largeur : le carré à afficher
   const W = img.w, H = img.h;
@@ -76,10 +79,10 @@ function cropBox(img, crop, size) {
 function medal(p, cls) {
   const m = el('span', 'medal' + (cls ? ' ' + cls : ''));
   m.setAttribute('aria-hidden', 'true');
-  m.style.setProperty('--c', toneOf(p));
+  m.style.setProperty('--c', toneOf(p)); m.style.setProperty('--ring', sexColor(p));
   const ph = photoOf(p);
   if (ph) {
-    m.style.backgroundImage = 'url("' + ph.m.src + '")';
+    m.style.backgroundImage = 'url("' + ph.m.th + '")';
     const apply = () => {
       const size = m.getBoundingClientRect().width || parseFloat(getComputedStyle(m).getPropertyValue('--s')) || 48;
       const b = cropBox(ph.m, ph.crop, size);
@@ -95,9 +98,19 @@ function medal(p, cls) {
 
 // ---------- Images (portraits) préchargées ----------
 const IMG = {}, IMGOK = {};
+// Image en grand : dans l'aperçu elle est dans la page ; sur le site publié elle est chiffrée
+// dans m/xxx.bin et déchiffrée ici avec la clé laissée par la page du mot de passe.
+const FULL = {};
+function fullSrc(m) {
+  if (!m.src.startsWith('m/')) return Promise.resolve(m.src);
+  return FULL[m.id] || (FULL[m.id] = fetch(m.src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, window.__ARBRE_CLE, b.slice(12)))
+    .then(p => URL.createObjectURL(new Blob([p], { type: 'image/webp' })))
+    .catch(() => { delete FULL[m.id]; return m.th; }));
+}
 function loadImg(m) {
   if (IMG[m.id]) return IMG[m.id];
-  IMG[m.id] = new Promise(res => { const i = new Image(); i.onload = () => { IMGOK[m.id] = i; res(i); }; i.onerror = () => res(null); i.src = m.src; });
+  IMG[m.id] = new Promise(res => { const i = new Image(); i.onload = () => { IMGOK[m.id] = i; res(i); }; i.onerror = () => res(null); i.src = m.th; });
   return IMG[m.id];
 }
 const portraitsReady = Promise.all(IDS.map(id => photoOf(P[id])).filter(Boolean).map(ph => loadImg(ph.m)));
@@ -124,7 +137,7 @@ function drawPortrait(ctx, p, x, y, r, img) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(initials(p), x, y + r * .05);
   }
-  ctx.lineWidth = Math.max(2, r * .09); ctx.strokeStyle = '#d6a75c';
+  ctx.lineWidth = Math.max(2, r * .1); ctx.strokeStyle = sexColor(p);
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
@@ -252,6 +265,37 @@ const LAYOUT = (() => {
   IDS.forEach((id, i) => { if (!(id in gen)) { gen[id] = 0; key[id] = .97 + i * .001; } });
   const gens = [...new Set(Object.values(gen))].sort((a, b) => a - b);
   return { gen, key, sosa, direct, attach, gens };
+})();
+// ---------- Lignées : chaque ancêtre appartient à la lignée d'un des 8 arrière-grands-parents ----------
+// Côté paternel en couleurs froides, côté maternel en couleurs chaudes.
+const BRANCH = (() => {
+  const COL = ['#4f8ff0', '#8f86f2', '#2fb7a3', '#8fcf5c', '#f0893c', '#e6bf45', '#e5566f', '#ea7fc8'];
+  const QUART = ['#6c8cf2', '#5cc28a', '#eca543', '#e86b9c'];  // grands-parents
+  const PARENT = ['#7fa6e6', '#ef9a72'];                          // père, mère
+  const ROOTC = '#f4eee3';
+  const key = {};  // 'L0'..'L7' | 'Q0'..'Q3' | 'P0','P1' | 'R'
+  const keyOfDirect = id => { const n = LAYOUT.sosa[id], g = LAYOUT.gen[id];
+    return g >= 3 ? 'L' + ((n >> (g - 3)) - 8) : g === 2 ? 'Q' + (n - 4) : g === 1 ? 'P' + (n - 2) : 'R'; };
+  IDS.forEach(id => {
+    let cur = id, guard = 0;
+    while (cur && !LAYOUT.direct.has(cur) && guard++ < 60) cur = LAYOUT.attach[cur];
+    key[id] = cur && LAYOUT.direct.has(cur) ? keyOfDirect(cur) : 'X';
+  });
+  const color = id => { const k = key[id] || 'X';
+    return k[0] === 'L' ? COL[+k[1]] : k[0] === 'Q' ? QUART[+k[1]] : k[0] === 'P' ? PARENT[+k[1]] : k === 'R' ? ROOTC : '#a89f90'; };
+  // Les 8 lignées, nommées d'après l'arrière-grand-parent
+  const lines = COL.map((c, i) => {
+    const id = Object.keys(LAYOUT.sosa).find(x => LAYOUT.sosa[x] === 8 + i);
+    return { i, k: 'L' + i, color: c, id, name: id ? (P[id].last || firstName(P[id])) : null, side: i < 4 ? 0 : 1 };
+  });
+  const quarters = QUART.map((c, i) => ({ k: 'Q' + i, color: c, id: Object.keys(LAYOUT.sosa).find(x => LAYOUT.sosa[x] === 4 + i) }));
+  // une personne appartient-elle à une clé ? (une grand-mère « Q1 » couvre les lignées L2 et L3)
+  const within = (id, k) => { const m = key[id] || 'X'; if (m === k) return true;
+    if (k[0] === 'L') { const i = +k[1]; return m === 'Q' + (i >> 1) || m === 'P' + (i >> 2) || m === 'R'; }
+    if (k[0] === 'Q') { const q = +k[1]; return (m[0] === 'L' && (+m[1] >> 1) === q) || m === 'P' + (q >> 1) || m === 'R'; }
+    if (k[0] === 'P') { const s = +k[1]; return (m[0] === 'L' && (+m[1] >> 2) === s) || (m[0] === 'Q' && (+m[1] >> 1) === s) || m === 'R'; }
+    return false; };
+  return { key, color, lines, quarters, within, PARENT, ROOTC };
 })();
 function genShort(g) {
   return g === 0 ? 'Génération de ' + firstName(P[D.root]) : g === 1 ? 'Parents' : g === 2 ? 'Grands-parents' : g === 3 ? 'Arrière-grands-parents' : g > 3 ? g + 'e génération' : 'Descendants';

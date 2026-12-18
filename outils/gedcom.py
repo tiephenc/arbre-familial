@@ -93,9 +93,10 @@ def by_id(root, xref):
     return next((n for n in root.kids if n.xref == xref), None)
 
 
-def new_id(root, prefix):
+def new_id(root, prefix, start=1):
+    """Prochain numéro libre ; l'éditeur commence à 1001 pour ne jamais croiser les numéros de la recherche."""
     nums = [int(n.xref[len(prefix):]) for n in root.kids if n.xref and n.xref.startswith(prefix) and n.xref[len(prefix):].isdigit()]
-    return f"{prefix}{max(nums, default=0) + 1}"
+    return f"{prefix}{max([x for x in nums if x >= start], default=start - 1) + 1}"
 
 
 def insert_record(root, node):

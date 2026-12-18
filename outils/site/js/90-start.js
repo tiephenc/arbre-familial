@@ -1,5 +1,5 @@
 // ===================== Démarrage =====================
-document.querySelectorAll('.root-first').forEach(e => { e.textContent = (P[D.root] || {}).first || 'nous'; });
+document.querySelectorAll('.root-first').forEach(e => { e.textContent = firstName(P[D.root] || {}) || 'nous'; });
 renderHome();
 fromHash();
 if (!location.hash) setHash('accueil');

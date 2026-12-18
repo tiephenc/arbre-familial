@@ -2,6 +2,7 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
+set "PYTHONUTF8=1"
 set "PY=python"
 where python >nul 2>nul || set "PY=py"
 echo.
@@ -15,20 +16,21 @@ if errorlevel 1 ( echo. & echo   Rien n'a été publié. & pause & exit /b 1 )
 echo.
 echo   Le site chiffré est prêt (index.html).
 echo   Fichiers qui seront envoyés sur GitHub :
-git status --short -- index.html sw.js manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png favicon.ico
+git status --short -- m index.html sw.js manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png favicon.ico
 echo.
 set "OK=N"
 set /p "OK=  Envoyer maintenant sur GitHub ? (O/N, N par défaut) : "
 if /i not "%OK%"=="O" (
   echo.
   echo   Pas d'envoi. Pour l'envoyer plus tard :
-  echo     git add index.html sw.js manifest.webmanifest icon-*.png favicon.ico
+  echo     git add -A m ^& git add index.html sw.js manifest.webmanifest icon-*.png favicon.ico
   echo     git commit -m "Mise à jour de l'arbre"
   echo     git push
   echo.
   pause
   exit /b 0
 )
+git add -A m
 git add index.html sw.js manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png favicon.ico
 git commit -m "Mise à jour de l'arbre"
 git push

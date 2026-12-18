@@ -101,7 +101,7 @@ def save_person(root, d):
     if pid:
         indi = need(root, pid, "INDI")
     else:
-        pid = G.new_id(root, "I")
+        pid = G.new_id(root, "I", 1001)
         indi = G.Node("INDI", xref=pid)
         G.insert_record(root, indi)
     set_child(indi, "NAME", f"{first} /{last}/")
@@ -148,7 +148,7 @@ def find_fam(root, h, w):
 
 
 def new_fam(root, h, w):
-    f = G.Node("FAM", xref=G.new_id(root, "F"))
+    f = G.Node("FAM", xref=G.new_id(root, "F", 1001))
     if h:
         f.kids.append(G.Node("HUSB", f"@{h}@")); add_link(need(root, h, "INDI"), "FAMS", f.xref)
     if w:
@@ -218,7 +218,7 @@ def save_source(root, d):
     if sid:
         s = need(root, sid, "SOUR")
     else:
-        sid = G.new_id(root, "S"); s = G.Node("SOUR", xref=sid); G.insert_record(root, s)
+        sid = G.new_id(root, "S", 1001); s = G.Node("SOUR", xref=sid); G.insert_record(root, s)
     set_child(s, "TITL", title)
     url = (d.get("url") or "").strip()
     if url and not re.match(r"^https?://", url):
@@ -360,7 +360,7 @@ ACTIONS = {
 
 def build_apercu():
     r = subprocess.run([sys.executable, os.path.join(HERE, "build_site.py"), GED, PREUVES, APERCU, "--apercu"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
     if r.returncode:
         raise Refus("La fabrication de l'aperçu a échoué : " + (r.stderr or r.stdout)[-600:])
     return r.stdout.strip()

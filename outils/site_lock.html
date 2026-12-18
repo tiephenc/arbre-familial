@@ -50,7 +50,9 @@ const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 // Hors connexion : le site s'installe et reste disponible sans réseau
 if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 const decrypt = key => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.i) }, key, b64(P.c));
-function show(plain) {
+function show(plain, key) {
+  // la clé reste en mémoire pour déchiffrer les images (fichiers m/*.bin) à la demande
+  Object.defineProperty(window, '__ARBRE_CLE', { value: key, configurable: false });
   const html = new TextDecoder().decode(plain);
   document.open(); document.write(html); document.close();
 }
@@ -61,7 +63,7 @@ function show(plain) {
     if (saved && saved.s === P.s) {
       document.getElementById('b').textContent = 'Ouverture…';
       const key = await crypto.subtle.importKey('jwk', saved.k, { name: 'AES-GCM' }, false, ['decrypt']);
-      show(await decrypt(key));
+      show(await decrypt(key), key);
     }
   } catch (e) { try { localStorage.removeItem(KEY); } catch (x) { /* */ } document.getElementById('b').textContent = 'Ouvrir'; }
 })();
@@ -76,7 +78,7 @@ document.getElementById('f').addEventListener('submit', async e => {
     const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, keep, ['decrypt']);
     const plain = await decrypt(key);
     if (keep) { try { localStorage.setItem(KEY, JSON.stringify({ s: P.s, k: await crypto.subtle.exportKey('jwk', key) })); } catch (x) { /* stockage indisponible */ } }
-    show(plain);
+    show(plain, key);
   } catch (x) {
     err.textContent = 'Mot de passe incorrect.';
     btn.disabled = false; btn.textContent = 'Ouvrir';
