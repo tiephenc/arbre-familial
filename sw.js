@@ -1,6 +1,6 @@
 // Service worker de l'arbre : le site reste consultable sans réseau.
 // VERSION est changée automatiquement par publier.bat à chaque publication.
-const VERSION = '20261218-131745';
+const VERSION = '20261219-121827';
 const CACHE = 'arbre-' + VERSION;
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon.ico'];
 
