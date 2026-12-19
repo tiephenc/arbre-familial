@@ -1,7 +1,7 @@
 // ===================== Interface : vues, fiche, recherche, liste, guide =====================
 const HOOKS = {};       // HOOKS[vue] = { enter(), leave(), focus(id) } rempli par les modules 3D
 let VIEW = null;
-const VIEWS = ['accueil', 'arbre', 'plan', 'liste', 'galerie', 'recherches'];
+const VIEWS = ['accueil', 'arbre', 'plan', 'carte', 'liste', 'galerie', 'recherches'];
 
 function show(view, opts = {}) {
   if (!VIEWS.includes(view)) view = 'accueil';
@@ -9,7 +9,7 @@ function show(view, opts = {}) {
     if (VIEW && HOOKS[VIEW] && HOOKS[VIEW].leave) HOOKS[VIEW].leave();
     $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
     VIEW = view;
-    document.body.classList.toggle('solid-top', ['plan', 'liste', 'recherches'].includes(view));
+    document.body.classList.toggle('solid-top', ['plan', 'carte', 'liste', 'recherches'].includes(view));
     $$('[data-go]').forEach(b => { if (b.closest('.nav-desk, .tabbar')) b.toggleAttribute('aria-current', false); });
     $$('.nav-desk [data-go="' + view + '"], .tabbar [data-go="' + view + '"]').forEach(b => b.setAttribute('aria-current', 'page'));
     if (HOOKS[view] && HOOKS[view].enter) HOOKS[view].enter();
@@ -155,6 +155,7 @@ function openSheet(id, opts = {}) {
   const act = el('div', 'f-actions');
   const btn = (label, fn) => { const b = el('button', 'btn-ghost', label); b.addEventListener('click', fn); act.appendChild(b); };
   if (VIEW !== 'plan') btn('Voir dans l’arbre', () => { closeSheet(); show('plan', { focus: id }); setTimeout(() => openSheet(id, { noFly: true }), 50); });
+  if (VIEW !== 'carte' && CARTE.hasPlace(id)) btn('Voir sur la carte', () => { closeSheet(); show('carte', { focus: id }); });
   if (VIEW !== 'arbre') btn('Voir en 3D', () => { closeSheet(); show('arbre', { focus: id }); setTimeout(() => openSheet(id, { noFly: true }), 50); });
   if (viewer() !== id) btn('C’est moi', () => { store.set('moi', id); updateWhoami(); toast('Les liens de parenté sont maintenant calculés par rapport à toi.'); openSheet(id, { noFly: true }); refreshRelations(); });
   body.appendChild(act);

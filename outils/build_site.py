@@ -13,6 +13,8 @@ import sys, os, re, json, base64, io, unicodedata, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gedcom as G
+from faits import faits
+from lieux import locate
 from PIL import Image, ImageOps
 
 ITER = 600_000
@@ -79,12 +81,12 @@ def build_data(ged_path, preuves, store=None):
     for indi in G.records(root, "INDI"):
         v = G.person_view(indi)
         def ev(e):
-            return {"date": G.fr_date(e["date"]), "place": e["place"].replace(", France", ""), "y": G.year_of(e["date"])} if e else None
+            return {"date": G.fr_date(e["date"]), "place": e["place"].replace(", France", ""), "y": G.year_of(e["date"]), "ll": locate(e["place"])} if e else None
         d = {"id": v["id"], "first": v["first"], "last": v["last"], "sex": v["sex"],
              "conf": G.conf_text(v["conf"]), "pct": G.pct_of(v["conf"]),
              "famc": v["famc"], "fams": v["fams"], "occu": v["occu"],
              "birth": ev(v["birt"]), "death": ev(v["deat"]),
-             "notes": [n for n in (re.sub(r"[✅🟡🔴]\s*", "", re.sub(r"INSEE id \w+\.\s*", "", t)).strip() for t in v["notes"]) if n],
+             "notes": [n for n in (faits(t) for t in v["notes"]) if n],
              "src": sorted(set(v["src"]), key=lambda s: int(s[1:]) if s[1:].isdigit() else 0),
              "photo": None}
         for o in v["obje"]:
@@ -96,11 +98,11 @@ def build_data(ged_path, preuves, store=None):
     for f in G.records(root, "FAM"):
         v = G.fam_view(f)
         if v["marr"]:
-            v["marr"] = {"date": G.fr_date(v["marr"]["date"]), "place": v["marr"]["place"].replace(", France", ""), "src": v["marr"]["src"]}
+            v["marr"] = {"date": G.fr_date(v["marr"]["date"]), "place": v["marr"]["place"].replace(", France", ""), "src": v["marr"]["src"], "ll": locate(v["marr"]["place"]), "y": G.year_of(v["marr"]["date"])}
         fams[v["id"]] = v
     for s in G.records(root, "SOUR"):
         v = G.source_view(s)
-        sources[v["id"]] = {"title": v["title"], "url": v["url"], "note": v["note"]}
+        sources[v["id"]] = {"title": v["title"], "url": v["url"], "note": faits(v["note"])}
     hero = None
     for mid, o in obje.items():
         p = os.path.join(preuves, o["file"])

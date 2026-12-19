@@ -4,8 +4,8 @@ const GALLERY = (() => {
   const stage = $('#galStage');
   let R, scene, camera, clock, built = false, failed = false, active = false, raf = 0;
   let items = [], frames = [], R_OUT = 16, R_IN = 10.2, STEP = .4, HALF = .2;
-  const H = 6.2, PY = 1.95, D0 = .16;
-  let th = 0, target = 0, mode = 'walk', glide = null, focusIdx = -1, hoverIdx = -1;
+  const H = 6.2, PY = 1.95; let D0 = .06;
+  let th = 0, target = 0, glide = null, hoverIdx = -1, sliding = false;
   let pose = null;
   const small = () => SMALL();
 
@@ -93,6 +93,62 @@ const GALLERY = (() => {
     return canvas(4, 256, (x, w, h) => { const g = x.createLinearGradient(0, h, 0, 0); stops.forEach(([o, c]) => g.addColorStop(o, c)); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   }
 
+  // Découpe le couloir en tronçons d'une même époque (deux murs, sol, lampes, objets, bandeau)
+  function buildDecor(slots, glowT) {
+    const nI = items.length, aniso = R.capabilities.getMaxAnisotropy();
+    const eraK = k => EPOQUES.index((items[Math.min(2 * k, nI - 1)] || {}).sortY);
+    const bands = [];
+    for (let k = 0; k < slots; k++) {
+      const e = eraK(k), b = bands[bands.length - 1];
+      if (b && b.e === e) b.k1 = k; else bands.push({ e, k0: k, k1: k });
+    }
+    const rep = (c, sx = 1) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; };
+    const wallT = {}, floorT = {}, lampM = {}, objM = {};
+    const sprite = (c, w, h, y, rad, a, face) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: c, transparent: true, depthWrite: false }));
+      const g = new THREE.Group(); g.position.set(rad * Math.cos(a), y, rad * Math.sin(a));
+      if (face === 'in') g.lookAt(0, y, 0); else g.lookAt(g.position.x * 2, y, g.position.z * 2);
+      g.add(m); scene.add(g); return m;
+    };
+    bands.forEach(b => {
+      const e = b.e, a0 = -(b.k1 + .5) * STEP, a1 = -(b.k0 - .5) * STEP, len = a1 - a0;
+      wallT[e] = wallT[e] || rep(EPOQUES.wall(e)); floorT[e] = floorT[e] || rep(EPOQUES.floor(e));
+      [[R_OUT, THREE.BackSide], [R_IN, THREE.FrontSide]].forEach(([rad, side]) => {
+        const geo = new THREE.CylinderGeometry(rad, rad, H, Math.max(2, Math.ceil(len * rad / 1.5)), 1, true, Math.PI / 2 - a1, len);
+        const uv = geo.attributes.uv, k = len * rad / EPOQUES.TILE_W;
+        for (let v = 0; v < uv.count; v++) uv.setXY(v, uv.getX(v) * k, uv.getY(v));
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: wallT[e], side })); mesh.position.y = H / 2; scene.add(mesh);
+      });
+      const fg = new THREE.RingGeometry(R_IN, R_OUT, Math.max(2, Math.ceil(len * R_OUT / 1.5)), 1, -a1, len).rotateX(-Math.PI / 2);
+      const fp = fg.attributes.position, fu = fg.attributes.uv, tile = 1.55;
+      for (let v = 0; v < fp.count; v++) { const x = fp.getX(v), z = fp.getZ(v); fu.setXY(v, Math.atan2(z, x) * R_OUT / tile, Math.hypot(x, z) / tile); }
+      scene.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: floorT[e] })));
+      // bandeau de l'époque, sur les deux murs, au début du tronçon
+      const bn = rep(EPOQUES.banner(e)); bn.wrapS = bn.wrapT = THREE.ClampToEdgeWrapping;
+      const bm = new THREE.MeshBasicMaterial({ map: bn, transparent: true, depthWrite: false });
+      [[R_OUT - .12, -b.k0 * STEP - HALF, 'in'], [R_IN + .12, -b.k0 * STEP, 'out']].forEach(([rad, a, face]) => {
+        const g = new THREE.Group(); g.position.set(rad * Math.cos(a), 4.35, rad * Math.sin(a));
+        if (face === 'in') g.lookAt(0, 4.35, 0); else g.lookAt(g.position.x * 2, 4.35, g.position.z * 2);
+        g.add(new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1 * 160 / 1024), bm)); scene.add(g);
+      });
+    });
+    // lampes (une par intervalle) et objets emblématiques (un intervalle sur trois, en alternance)
+    const nP = Math.ceil(nI / 2) + 1;
+    for (let k = 0; k < nP; k++) {
+      const e = eraK(k);
+      lampM[e] = lampM[e] || new THREE.CanvasTexture(EPOQUES.lamp(e)); objM[e] = objM[e] || new THREE.CanvasTexture(EPOQUES.obj(e));
+      lampM[e].colorSpace = objM[e].colorSpace = THREE.SRGBColorSpace;
+      sprite(lampM[e], .9, 1.125, 2.55, R_OUT - .04, -k * STEP - HALF, 'in');
+      sprite(lampM[e], .9, 1.125, 2.55, R_IN + .04, -k * STEP, 'out');
+      if (k % 3 === 1) sprite(objM[e], .95, 1.07, .62, R_OUT - .05, -k * STEP - HALF, 'in');
+      if (k % 3 === 2) sprite(objM[e], .95, 1.07, .62, R_IN + .05, -k * STEP, 'out');
+    }
+    const ceil = new THREE.Mesh(new THREE.RingGeometry(R_IN, R_OUT, 180, 1).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1c1915 })); ceil.position.y = H; scene.add(ceil);
+    // repères d'époque pour la barre de temps
+    eraStarts = bands.filter(b => b.k0 * 2 < nI).map(b => ({ e: b.e, i: b.k0 * 2 }));
+  }
+  let eraStarts = [];
+
   async function build() {
     if (built || failed) return built;
     if (!webglOK()) { failed = true; $('#galNoGL').hidden = false; return false; }
@@ -108,22 +164,11 @@ const GALLERY = (() => {
 
     items = collect();
     const slots = Math.max(18, Math.ceil(items.length / 2));
-    STEP = Math.PI * 2 / slots; HALF = STEP / 2;
+    STEP = Math.PI * 2 / slots; HALF = STEP / 2; D0 = 1.4 * HALF;
     R_OUT = Math.max(16, slots * 3.05 / (Math.PI * 2)); R_IN = R_OUT - 5.8;
-    // Murs, sol, plafond
-    const wallTex = new THREE.CanvasTexture(vGrad([[0, '#17150f'], [.2, '#2a251f'], [.6, '#2b2620'], [.86, '#25211b'], [1, '#16140f']])); wallTex.colorSpace = THREE.SRGBColorSpace;
-    const outer = new THREE.Mesh(new THREE.CylinderGeometry(R_OUT, R_OUT, H, 180, 1, true), new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide }));
-    outer.position.y = H / 2; scene.add(outer);
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(R_IN, R_IN, H, 140, 1, true), new THREE.MeshBasicMaterial({ map: wallTex }));
-    inner.position.y = H / 2; scene.add(inner);
-    const floorTex = tex(canvas(1024, 1024, (x, w) => {
-      const g = x.createRadialGradient(w / 2, w / 2, w / 2 * R_IN / R_OUT, w / 2, w / 2, w / 2);
-      g.addColorStop(0, '#15130f'); g.addColorStop(.55, '#221e18'); g.addColorStop(1, '#17140f'); x.fillStyle = g; x.fillRect(0, 0, w, w);
-    }));
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(R_OUT, 180).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: floorTex })); scene.add(floor);
-    const ceil = new THREE.Mesh(new THREE.CircleGeometry(R_OUT, 120).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1c1915 })); ceil.position.y = H; scene.add(ceil);
-
     const glowT = tex(glowCanvas());
+    buildDecor(slots, glowT);
+
     const shadowT = tex(canvas(256, 256, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(.25, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); }));
     const frameMat = new THREE.MeshBasicMaterial({ color: 0xb8894a });
     for (let i = 0; i < items.length; i++) {
@@ -159,17 +204,13 @@ const GALLERY = (() => {
       frames.push({ pic, a, out, PW, PH });
     }
     th = target = startAngle();
-    bind(R.domElement);
+    bind(R.domElement); buildTimeline();
     new ResizeObserver(resize).observe(stage); resize();
     built = true;
     return true;
   }
   const startAngle = () => D0 + (small() ? .9 * HALF : 0);
   const walkPose = () => small() ? { r: R_OUT - 2.6, yaw: -.42, y: 1.9, pitch: -.1 } : { r: R_OUT - 2.4, yaw: -.3, y: 1.92, pitch: -.12 };
-  const focusPose = f => {
-    const d = small() ? 5.2 : 4.26;
-    return f.out ? { r: R_OUT - d, yaw: Math.PI / 2, y: PY - (small() ? 1.05 : .52), pitch: 0 } : { r: R_IN + d, yaw: -Math.PI / 2, y: PY - (small() ? 1.05 : .52), pitch: 0 };
-  };
   function place(p) {
     const T = new THREE.Vector3(Math.sin(p.th), 0, -Math.cos(p.th)), N = new THREE.Vector3(Math.cos(p.th), 0, Math.sin(p.th));
     camera.position.set(p.r * Math.cos(p.th), p.y, p.r * Math.sin(p.th));
@@ -182,25 +223,13 @@ const GALLERY = (() => {
     glide = REDUCED ? null : { from, to, t0: performance.now(), dur: dur * 1000 };
     if (!glide) pose = { ...to };
   }
-  function focus(i) {
-    const f = frames[i]; if (!f) return;
-    let a = f.a; while (a - pose.th > Math.PI) a -= Math.PI * 2; while (a - pose.th < -Math.PI) a += Math.PI * 2;
-    mode = 'focus'; focusIdx = i;
-    glideTo({ th: a, ...focusPose(f) });
-    setHint(true);
-  }
-  function back() {
-    if (mode !== 'focus') return;
-    mode = 'walk'; focusIdx = -1; target = th = pose.th;
-    glideTo({ th: pose.th, ...walkPose() });
-    setHint(false); $('#galPill').classList.remove('on');
-  }
+  const goTo = i => { target = D0 - clamp(i, 0, items.length - 1) * HALF; };
   function openItem(i) {
     const it = items[i];
     if (it.kind === 'person') openSheet(it.id, { noFly: true }); else openLightbox(it.mid);
   }
-  function setHint(f) {
-    $('#galHint').textContent = f ? 'Touche le cadre pour l’ouvrir\nÉchap ou touche à côté pour reculer' : (COARSE ? 'Glisse pour avancer dans le temps\nTouche un cadre pour t’approcher' : 'Molette ou glisser pour avancer\nClique sur un cadre pour t’approcher');
+  function setHint() {
+    $('#galHint').textContent = COARSE ? 'Glisse pour avancer · touche un cadre pour l’ouvrir' : 'Molette, glisser ou flèches pour avancer · clique un cadre pour l’ouvrir';
   }
   function pickFrame(cx, cy) {
     const r = R.domElement.getBoundingClientRect();
@@ -213,55 +242,50 @@ const GALLERY = (() => {
     let down = null, moved = false, th0 = 0;
     cv.addEventListener('wheel', e => {
       e.preventDefault();
-      if (mode === 'focus') return back();
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       target -= dy * .0016;
     }, { passive: false });
     cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); down = [e.clientX, e.clientY]; moved = false; th0 = target; cv.style.cursor = 'grabbing'; });
     cv.addEventListener('pointermove', e => {
-      if (!down) {
-        const i = pickFrame(e.clientX, e.clientY);
-        hoverIdx = i; cv.style.cursor = i >= 0 ? 'pointer' : 'grab';
-        const pill = $('#galPill');
-        if (mode === 'focus' && i === focusIdx && i >= 0 && e.pointerType === 'mouse') {
-          pill.textContent = items[i].kind === 'person' ? 'Ouvrir la fiche' : 'Agrandir';
-          pill.style.left = e.clientX + 'px'; pill.style.top = e.clientY + 'px'; pill.classList.add('on');
-        } else if (e.pointerType === 'mouse') pill.classList.remove('on');
-        return;
-      }
+      if (!down) { hoverIdx = pickFrame(e.clientX, e.clientY); cv.style.cursor = hoverIdx >= 0 ? 'pointer' : 'grab'; return; }
       const dx = e.clientX - down[0], dy = e.clientY - down[1];
-      if (!moved && Math.hypot(dx, dy) > 6) { moved = true; if (mode === 'focus') back(); }
-      if (moved && mode === 'walk') target = th0 + (Math.abs(dx) > Math.abs(dy) ? dx : dy) * (small() ? .0042 : .0022);
+      if (!moved && Math.hypot(dx, dy) > 6) moved = true;
+      if (moved) target = th0 + (Math.abs(dx) > Math.abs(dy) ? dx : dy) * (small() ? .0042 : .0022);
     });
-    const up = e => {
+    cv.addEventListener('pointerup', e => {
       if (!down) return; down = null; cv.style.cursor = 'grab';
       if (moved) return;
       const i = pickFrame(e.clientX, e.clientY);
-      if (i < 0) { back(); return; }
-      if (mode === 'focus' && i === focusIdx) openItem(i); else focus(i);
-    };
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { down = null; });
+      if (i >= 0) openItem(i);
+    });
+    cv.addEventListener('pointercancel', () => { down = null; });
   }
-  function stepSlot(d) {
-    if (mode === 'focus') { back(); return; }
-    target = (Math.round((target - D0) / HALF) - d) * HALF + D0;
-  }
+  function stepSlot(d) { target = (Math.round((target - D0) / HALF) - d) * HALF + D0; }
   $('#galPrev').addEventListener('click', () => stepSlot(-1));
   $('#galNext').addEventListener('click', () => stepSlot(1));
   document.addEventListener('keydown', e => {
-    if (!active || e.defaultPrevented || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || !$('#lb').hidden || sheetId || !$('#search').hidden || !$('#guide').hidden || PRESENT.running()) return;
+    if (!active || e.defaultPrevented || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || !$('#lb').hidden || sheetId || !$('#search').hidden || !$('#guide').hidden || PRESENT.running()) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); stepSlot(1); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); stepSlot(-1); }
-    else if (e.key === 'Escape') back();
-    else if (e.key === 'Enter' && mode === 'focus') openItem(focusIdx);
   });
-
+  // Barre de temps : une puce par époque + curseur
+  function buildTimeline() {
+    const box = $('#galEras'), sl = $('#galSlider');
+    box.textContent = '';
+    eraStarts.forEach(s => {
+      const e = EPOQUES.list[s.e], b = el('button', null, e.label); b.type = 'button'; b.dataset.era = s.e;
+      b.addEventListener('click', () => goTo(s.i)); box.appendChild(b);
+    });
+    sl.max = String(items.length - 1);
+    sl.addEventListener('input', () => { sliding = true; target = D0 - Number(sl.value) * HALF; });
+    sl.addEventListener('change', () => { sliding = false; });
+  }
   function resize() {
     if (!R) return;
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
     R.setSize(w, h, false); camera.aspect = w / h; camera.fov = w >= h ? 56 : 70; camera.updateProjectionMatrix();
   }
-  let lastYear = null;
+  let lastYear = null, lastEra = -1;
   function frame() {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, clock.getDelta());
@@ -269,23 +293,25 @@ const GALLERY = (() => {
       const t = clamp((performance.now() - glide.t0) / glide.dur, 0, 1);
       const f = glide.from, to = glide.to;
       pose = { th: lerp(f.th, to.th, eo4(t)), yaw: lerp(f.yaw, to.yaw, eo2(t)), r: lerp(f.r, to.r, eo3(t)), y: lerp(f.y, to.y, eo3(t)), pitch: lerp(f.pitch, to.pitch, eo3(t)) };
-      if (t >= 1) { glide = null; if (mode === 'walk') { th = target = pose.th; } }
-    } else if (mode === 'walk') {
+      if (t >= 1) { glide = null; th = target = pose.th; }
+    } else {
+      target = clamp(target, D0 - (items.length - 1) * HALF, D0 + 2 * HALF);
       th += (target - th) * (REDUCED ? 1 : 1 - Math.exp(-dt / .36));
       pose = { th, ...walkPose() };
     }
     place(pose);
-    // Année de l'endroit où l'on marche
-    const ahead = pose.th - HALF * 1.2;
-    let best = -1, bd = 1e9;
-    frames.forEach((f, i) => { const d = Math.abs(((f.a - ahead) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (d < bd) { bd = d; best = i; } });
+    // Année et époque de l'endroit où l'on marche
+    const best = clamp(Math.round((D0 - th) / HALF), 0, items.length - 1);
     const it = items[best];
     const y = it ? (it.year ? String(it.year) : String(Math.round(it.sortY / 10) * 10)) : '';
-    if (y !== lastYear) { lastYear = y; $('#galYear').textContent = y; $('#galKicker').textContent = it && it.year ? 'Tu marches en' : 'Tu marches vers les années'; }
-    if (small() && mode === 'focus' && !glide) {
-      const pill = $('#galPill'); pill.textContent = items[focusIdx].kind === 'person' ? 'Toucher pour ouvrir' : 'Toucher pour agrandir';
-      pill.style.left = '50%'; pill.style.top = '55%'; pill.classList.add('on');
+    const era = it ? EPOQUES.index(it.sortY) : -1;
+    if (y !== lastYear) { lastYear = y; $('#galYear').textContent = y; }
+    if (era !== lastEra) {
+      lastEra = era; $('#galKicker').textContent = era >= 0 ? EPOQUES.list[era].label : '';
+      $$('#galEras button').forEach(b => b.classList.toggle('on', Number(b.dataset.era) === era));
+      const on = $('#galEras .on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
     }
+    if (!sliding && best >= 0) $('#galSlider').value = String(clamp((D0 - th) / HALF, 0, items.length - 1));
     R.render(scene, camera);
   }
   function startLoop() { if (!raf && built) { clock.getDelta(); raf = requestAnimationFrame(frame); } }
@@ -295,7 +321,7 @@ const GALLERY = (() => {
   let entered = false;
   return {
     async enter() {
-      active = true; setHint(false);
+      active = true; setHint();
       const ok = await build(); if (!ok || !active) return;
       if (!entered) {
         entered = true;
@@ -304,10 +330,10 @@ const GALLERY = (() => {
       }
       startLoop();
     },
-    leave() { active = false; stopLoop(); $('#galPill').classList.remove('on'); },
+    leave() { active = false; stopLoop(); },
     focus(id) {
       if (!built) return;
-      const i = items.findIndex(it => it.id === id); if (i >= 0) focus(i);
+      const i = items.findIndex(it => it.id === id); if (i >= 0) goTo(i);
     },
   };
 })();

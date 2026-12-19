@@ -13,7 +13,7 @@ const PROFILS = {
   telephone: devices['Pixel 7'],
   tablette: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
-const VUES = ['accueil', 'arbre', 'plan', 'liste', 'galerie', 'recherches'];
+const VUES = ['accueil', 'arbre', 'plan', 'carte', 'liste', 'galerie', 'recherches'];
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -66,7 +66,7 @@ const VUES = ['accueil', 'arbre', 'plan', 'liste', 'galerie', 'recherches'];
       await page.locator('#psStart').click();
       await page.waitForTimeout(3000); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(2000);
       ok(await page.evaluate(() => !document.getElementById('present').hidden), 'présentation non lancée');
-      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, nom + '-presentation.png') });
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, nom + '-presentation.png'), timeout: 120000 });
       await page.keyboard.press('Escape');
       await page.waitForTimeout(600);
       ok(await page.evaluate(() => document.getElementById('present').hidden), 'présentation non refermée');
