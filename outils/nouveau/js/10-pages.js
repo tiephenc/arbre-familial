@@ -1,10 +1,12 @@
 // ===================== Navigation =====================
 const PAGES = ['accueil', 'arbre', 'chercher', 'epoques', 'partager', 'fiche'], ENTER = {};
+// Un aperçu intégré (iframe) peut interdire de changer l'adresse : la navigation continue sans elle
+function setAddress(h, how) { try { history[how](null, '', h); } catch (e) { /* sans adresse */ } }
 let VIEW = null, lastList = 'accueil';
 function go(view, arg, opts = {}) {
   if (!PAGES.includes(view)) view = 'accueil';
   const h = '#' + view + (arg ? '/' + arg : '');
-  if (location.hash !== h && !opts.pop) history.pushState(null, '', h);
+  if (location.hash !== h && !opts.pop) setAddress(h, 'pushState');
   const apply = () => {
     stopTalking();
     if (view !== 'fiche') lastList = view;

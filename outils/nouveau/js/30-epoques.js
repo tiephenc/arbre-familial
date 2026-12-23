@@ -18,7 +18,7 @@ function doorNode(i) { // la porte qui mène à l'époque i
   d.addEventListener('click', () => enterRoom(i, d)); return d;
 }
 function enterRoom(i, door) {
-  if (moving) return; const next = () => { history.replaceState(null, '', '#epoques/' + ERAS[i].k); renderRoom(i); };
+  if (moving) return; const next = () => { setAddress('#epoques/' + ERAS[i].k, 'replaceState'); renderRoom(i); };
   if (!door || REDUCED) { door ? next() : morph(next); return; }
   moving = true; const sc = $('.scene'), r = door.querySelector('.frame').getBoundingClientRect(), b = sc.getBoundingClientRect();
   const ox = r.left + r.width / 2 - b.left, oy = r.top + r.height / 2 - b.top, k = Math.max(b.width / r.width, b.height / r.height) * 1.08;
