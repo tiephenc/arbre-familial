@@ -164,7 +164,7 @@ def build_data(ged_path, preuves, store=None):
     used_docs = {m["doc"] for m in media if m["doc"]}
     docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
             for d in DOCS if d["id"] in used_docs}
-    return {"root": root_id, "title": st["title"] or "Notre famille", "people": people, "fams": fams,
+    return {"root": root_id, "title": st["title"] or "Notre famille", "email": st["email"], "people": people, "fams": fams,
             "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store),
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 

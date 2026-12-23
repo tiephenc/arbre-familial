@@ -290,12 +290,24 @@ ENTER.partager = () => {
   f.append(kinds);
   const fld = (label, n) => { const l = el('label', 'fld'); l.append(el('span', null, label), n); return l; };
   const dl = el('datalist', null, null, { id: 'dl' }); IDS.forEach(id => { const o = el('option'); o.value = fullName(P[id]) + (years(P[id]) ? ' (' + years(P[id]) + ')' : ''); dl.append(o); });
-  const who = el('input', null, null, { list: 'dl', placeholder: 'Un prénom ou un nom' }); if (SHARE.who) who.value = fullName(P[SHARE.who]);
-  f.append(fld('De qui s’agit-il' + NB + '?', who), dl);
-  if (SHARE.kind === 'photo') f.append(fld('Choisis la photo ou le document', el('input', null, null, { type: 'file', accept: 'image/*,application/pdf', multiple: '' })));
-  f.append(fld({ histoire: 'Raconte', photo: 'Qui voit-on, où et quand' + NB + '?', erreur: 'Qu’est-ce qui n’est pas juste' + NB + '?' }[SHARE.kind], el('textarea', null, null, { rows: 6 })));
-  const me = el('input', null, null, { placeholder: 'Ton prénom', autocomplete: 'given-name' }); if (viewer()) me.value = firstName(P[viewer()]); f.append(fld('Qui es-tu' + NB + '?', me));
-  f.append(el('button', 'btn main', 'Envoyer à ' + firstName(P[D.root]), { type: 'submit' }));
-  f.addEventListener('submit', e => { e.preventDefault(); toast('Maquette : rien n’est envoyé pour l’instant.'); });
+  // Ce qui est déjà écrit est gardé si l'on change de choix ou de page
+  const keep = (n, k, init) => { n.value = SHARE[k] != null ? SHARE[k] : init || ''; n.addEventListener('input', () => { SHARE[k] = n.value; }); return n; };
+  const who = el('input', null, null, { list: 'dl', placeholder: 'Un prénom ou un nom' });
+  if (SHARE.who) { SHARE.whoT = fullName(P[SHARE.who]); SHARE.who = null; }
+  f.append(fld('De qui s’agit-il' + NB + '?', keep(who, 'whoT')), dl);
+  const txt = keep(el('textarea', null, null, { rows: 6, required: '' }), 'txt');
+  f.append(fld({ histoire: 'Raconte', photo: 'Qui voit-on, où et quand' + NB + '?', erreur: 'Qu’est-ce qui n’est pas juste' + NB + '?' }[SHARE.kind], txt));
+  const me = keep(el('input', null, null, { placeholder: 'Ton prénom', autocomplete: 'given-name' }), 'me', viewer() ? firstName(P[viewer()]) : ''); f.append(fld('Qui es-tu' + NB + '?', me));
+  const photo = SHARE.kind === 'photo', how = el('ol', 'how');
+  ['Appuie sur le bouton : ton e-mail s’ouvre, déjà écrit.', photo ? 'Ajoute la photo avec le trombone.' : null, 'Appuie sur Envoyer.'].filter(Boolean).forEach(t => how.append(el('li', null, t)));
+  f.append(how);
+  const subject = () => 'Arbre de la famille : ' + { histoire: 'une histoire', photo: 'une photo', erreur: 'une correction' }[SHARE.kind] + (who.value ? ', ' + who.value : '');
+  const body = () => [who.value && 'Personne : ' + who.value, txt.value.trim(), me.value && 'De la part de ' + me.value, photo && '(N’oublie pas de joindre la photo avec le trombone.)'].filter(Boolean).join('\r\n\r\n');
+  f.append(el('button', 'btn main', 'Préparer mon e-mail', { type: 'submit' }));
+  f.addEventListener('submit', e => { e.preventDefault(); location.href = 'mailto:' + D.email + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(body()); help.hidden = false; });
+  // Si aucune messagerie ne s'ouvre : copier le texte et écrire à la main
+  const help = el('div', 'help'); help.hidden = true;
+  help.append(el('p', null, 'Rien ne s’est ouvert' + NB + '? Copie ton texte et envoie-le à ' + D.email + '.'), btn('Copier mon texte', '', () => navigator.clipboard.writeText(body()).then(() => toast('Texte copié'), () => toast('Sélectionne ton texte pour le copier'))));
+  f.append(help);
   w.append(f); v.append(w);
 };

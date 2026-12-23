@@ -269,4 +269,5 @@ def source_view(s):
 
 def settings(root):
     head = root.first("HEAD")
-    return {"root": ref(head.get("_ROOT")) if head else "", "title": head.get("_TITRE") if head else ""}
+    return {"root": ref(head.get("_ROOT")) if head else "", "title": head.get("_TITRE") if head else "",
+            "email": head.get("_EMAIL") if head else ""}  # adresse qui reçoit les souvenirs de la famille
