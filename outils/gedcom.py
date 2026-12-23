@@ -230,7 +230,24 @@ def person_view(indi):
         "famc": [ref(f.val) for f in indi.all("FAMC")],
         "fams": [ref(f.val) for f in indi.all("FAMS")],
         "obje": objs,
+        "metier": indi.get("_METIER"), "epoque": indi.get("_EPOQUE"), "classe": indi.get("_CLASSE"),
     }
+
+
+# Notes étiquetées par la recherche : « Contexte historique (…) : texte », « Anecdote (…) : texte »…
+ETIQUETTES = [("anec", re.compile(r"^Anecdotes?(?: \([^)]*\))? : ")),
+              ("job", re.compile(r"^Métier(?: \([^)]*\))? : ")), ("fame", re.compile(r"^Personnage connu : "))]
+
+
+def split_note(t):
+    """(étiquette, texte sans l'étiquette) ; étiquette « note » pour une note ordinaire."""
+    if t.startswith("Contexte historique (") and ") : " in t:
+        return "ctx", t.split(") : ", 1)[1]
+    for k, rx in ETIQUETTES:
+        m = rx.match(t)
+        if m:
+            return k, t[m.end():]
+    return "note", t
 
 
 def fam_view(fam):

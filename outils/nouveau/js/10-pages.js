@@ -1,0 +1,301 @@
+// ===================== Navigation =====================
+const PAGES = ['accueil', 'arbre', 'chercher', 'epoques', 'partager', 'fiche'], ENTER = {};
+let VIEW = null, lastList = 'accueil';
+function go(view, arg, opts = {}) {
+  if (!PAGES.includes(view)) view = 'accueil';
+  const h = '#' + view + (arg ? '/' + arg : '');
+  if (location.hash !== h && !opts.pop) history.pushState(null, '', h);
+  const apply = () => {
+    stopTalking();
+    if (view !== 'fiche') lastList = view;
+    $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
+    VIEW = view; document.body.dataset.view = view;
+    const tab = view === 'fiche' ? lastList : view;
+    $$('.nav [data-go], .dock [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    if (ENTER[view]) ENTER[view](arg);
+    if (!opts.keepScroll) scrollTo(0, 0);
+    moveLens(from !== null);
+  };
+  const from = VIEW;
+  if (from && from !== view) morph(apply); else apply();
+}
+addEventListener('popstate', () => { const [v, a] = location.hash.slice(1).split('/'); go(v || 'accueil', a, { pop: true }); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (b) { go(b.dataset.go, b.dataset.arg); return; }
+  const p = e.target.closest('[data-person]'); if (p) go('fiche', p.dataset.person);
+});
+const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label, { type: 'button' }); if (fn) b.addEventListener('click', fn); return b; };
+
+// Taille du texte : trois réglages, gardés sur l'appareil
+const SIZES = ['', 'grand', 'tresgrand'];
+function applySize() { document.documentElement.dataset.size = store.get('taille', ''); requestAnimationFrame(() => moveLens(false)); }
+$('#size').addEventListener('click', () => {
+  const n = SIZES[(SIZES.indexOf(store.get('taille', '')) + 1) % 3]; store.set('taille', n); applySize();
+  toast({ '': 'Texte normal', grand: 'Texte grand', tresgrand: 'Texte très grand' }[n]);
+});
+
+// Verre liquide : la pastille glisse et s'étire vers l'onglet choisi
+let lensX = null;
+function moveLens(anim) {
+  const cur = $('.dock [aria-current]'), lens = $('#lens');
+  if (!cur || !cur.offsetWidth) { lens.style.opacity = 0; return; }
+  const x = cur.offsetLeft, w = cur.offsetWidth; lens.style.opacity = 1; lens.style.width = w + 'px';
+  const from = lensX; lensX = x; lens.style.transform = `translateX(${x}px)`;
+  if (anim && from != null && from !== x && !REDUCED) {
+    const d = Math.abs(x - from), mid = (from + x) / 2, st = 1 + Math.min(.55, d / w * .3);
+    lens.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${mid}px) scale(${st}, .86)`, offset: .42 }, { transform: `translateX(${x}px) scale(.96, 1.05)`, offset: .78 }, { transform: `translateX(${x}px)` }], { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  }
+}
+// Réfraction sur les bords de la barre (navigateurs Chromium ; ailleurs, simple flou)
+function liquidMap() {
+  const d = $('#dock'), w = d.offsetWidth, h = d.offsetHeight;
+  if (!w || !window.chrome) return;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), im = x.createImageData(w, h), r = h / 2, edge = 20;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const cx = clamp(i, r, w - r), dx = i - cx, dy = j - r, dist = Math.hypot(dx, dy) || 1, t = clamp((dist - (r - edge)) / edge, 0, 1), k = t * t * 127, o = (j * w + i) * 4;
+    im.data[o] = 128 - dx / dist * k; im.data[o + 1] = 128 - dy / dist * k; im.data[o + 2] = 128; im.data[o + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const f = $('#liquidMap'); f.setAttribute('href', c.toDataURL()); f.setAttribute('width', w); f.setAttribute('height', h);
+  d.classList.add('liquid');
+}
+addEventListener('resize', () => { moveLens(false); liquidMap(); });
+
+// Lecture à voix haute
+let talking = null;
+function stopTalking() { if (window.speechSynthesis) speechSynthesis.cancel(); if (talking) { talking.textContent = 'Écouter'; talking = null; } }
+function talkButton(text) {
+  if (!window.speechSynthesis) return null;
+  const b = btn('Écouter', 'quiet', () => {
+    if (talking === b) return stopTalking();
+    stopTalking(); talking = b; b.textContent = 'Arrêter la lecture';
+    const u = new SpeechSynthesisUtterance(text()); u.lang = 'fr-FR'; u.rate = .92; u.onend = () => { if (talking === b) stopTalking(); };
+    speechSynthesis.speak(u);
+  });
+  return b;
+}
+
+// ===================== Carte d'une personne =====================
+function card(id, over) {
+  const p = P[id], b = el('button', 'pcard', null, { type: 'button', 'data-person': id });
+  b.style.setProperty('--b', branchColor(id));
+  const t = el('span', 'pc-t');
+  if (over) t.appendChild(el('span', 'pc-o', over));
+  t.appendChild(el('span', 'pc-n', fullName(p)));
+  const s = [years(p), jobShort(p)].filter(Boolean).join(', '); if (s) t.appendChild(el('span', 'pc-s', s));
+  b.append(medal(p), t); return b;
+}
+
+// ===================== Accueil =====================
+ENTER.accueil = () => {
+  const v = $('#v-accueil'); v.textContent = '';
+  const w = el('div', 'wrap home'), me = viewer();
+  const left = el('div', 'home-l');
+  left.append(el('h1', null, me ? 'Bonjour ' + firstName(P[me]) : 'Notre famille'));
+  const ys = IDS.map(id => (P[id].birth || {}).y).filter(Boolean);
+  left.append(el('p', 'lead', `${IDS.length.toLocaleString('fr-FR')} personnes retrouvées, de ${Math.min(...ys)} à aujourd’hui. Qui cherches-tu${NB}?`));
+  const f = el('form', 'bigsearch', null, { role: 'search' }), inp = el('input', null, null, { type: 'search', 'aria-label': 'Prénom ou nom', placeholder: 'Prénom ou nom', autocomplete: 'off' });
+  f.append(inp, el('button', 'btn main', 'Chercher', { type: 'submit' }));
+  f.addEventListener('submit', e => { e.preventDefault(); resetFilters(); FIL.q = inp.value; go('chercher'); });
+  left.append(f);
+  const who = el('p', 'who'); who.append(me ? 'Les liens de parenté sont calculés pour toi. ' : 'Dis-nous qui tu es pour voir tes liens avec chacun. ');
+  who.append(btn(me ? 'Changer' : 'Choisir mon nom', 'link', () => pickMe())); left.append(who);
+  w.append(left);
+  const hero = M[D.hero];
+  if (hero) {
+    const fig = el('button', 'home-ph', null, { type: 'button', 'aria-label': 'Agrandir la photo' }), im = el('img', null, null, { alt: hero.cap });
+    im.src = hero.th; fullSrc(hero).then(u => { im.src = u; });
+    fig.append(im, el('span', null, hero.cap)); fig.addEventListener('click', () => openBox(hero.id)); w.append(fig);
+  }
+  const doors = el('div', 'doors');
+  [['arbre', 'Remonter l’arbre', 'De parent en parent, une génération à la fois.', 'nantes'], ['epoques', 'Traverser les époques', 'Pousse une porte et découvre comment ils vivaient.', 'moissonneurs'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction à proposer.', 'greuze']].forEach(([g, t, s, k]) => {
+    const b = el('button', 'door', null, { type: 'button', 'data-go': g }), im = el('img', null, null, { alt: '' }); illuSrc(k, im);
+    const tx = el('span'); tx.append(el('b', null, t), el('small', null, s)); b.append(im, tx); doors.append(b);
+  });
+  w.append(doors);
+  // Une histoire vraie, tirée d'un acte : elle change à chaque visite
+  const pool = IDS.filter(id => P[id].anec.length && BRANCH.of[id] != null && P[id].anec[0].length < 330);
+  if (pool.length) {
+    const box = el('section', 'story'), draw = () => {
+      const id = pool[Math.floor(Math.random() * pool.length)], p = P[id];
+      box.textContent = ''; box.append(el('h2', null, 'Une histoire de la famille'), el('p', 'story-t', p.anec[0]), card(id, relPhrase(id) || null), btn('Une autre histoire', 'quiet', () => morph(draw)));
+    }; draw(); w.append(box);
+  }
+  v.append(w);
+};
+function pickMe() {
+  const d = el('dialog', 'pick'), inp = el('input', null, null, { type: 'search', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom' }), ul = el('div', 'pick-l');
+  const fill = () => { ul.textContent = ''; const q = norm(inp.value.trim());
+    IDS.filter(id => (EST[id] || 0) > 1935 && !P[id].death && (!q || norm(fullName(P[id])).includes(q))).sort((a, b) => EST[b] - EST[a]).slice(0, 40).forEach(id => {
+      const c = card(id); c.removeAttribute('data-person'); c.addEventListener('click', () => { store.set('moi', id); d.close(); toast('Bonjour ' + firstName(P[id]) + NB + '!'); STEP.path = []; go(VIEW, null, { keepScroll: true }); }); ul.append(c); }); };
+  inp.addEventListener('input', fill); fill();
+  d.append(el('h2', null, 'Qui es-tu' + NB + '?'), inp, ul, btn('Fermer', 'quiet', () => d.close()));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+
+// ===================== Recherche avec filtres =====================
+const FIL = {}; let shown = 40;
+function resetFilters() { Object.assign(FIL, { q: '', job: '', era: '', from: '', to: '', br: '', place: '', sort: 'nom' }); }
+resetFilters();
+const count = (arr) => { const c = {}; arr.forEach(x => { if (x !== '' && x != null) c[x] = (c[x] || 0) + 1; }); return c; };
+const placesOf = p => [...new Set([p.birth, p.death].map(e => place1(e && e.place)).filter(Boolean))];
+const HAY = {}; IDS.forEach(id => { const p = P[id]; HAY[id] = norm([fullName(p), p.occu, p.birth && p.birth.place, p.death && p.death.place].join(' ')); });
+const PASS = {
+  q: id => norm(FIL.q.trim()).split(/\s+/).every(w => HAY[id].includes(w)),
+  job: id => jobOf(P[id]) === FIL.job, era: id => eraIdx(id) === +FIL.era,
+  from: id => EST[id] >= +FIL.from, to: id => EST[id] <= +FIL.to,
+  br: id => BRANCH.of[id] === +FIL.br, place: id => placesOf(P[id]).includes(FIL.place),
+};
+const matching = (skip) => { const ks = Object.keys(PASS).filter(k => k !== skip && FIL[k] !== '' && String(FIL[k]).trim()); return IDS.filter(id => ks.every(k => PASS[k](id))); };
+function buildFilters() {
+  const f = $('#filters'); f.textContent = '';
+  const field = (label, node, cls) => { const l = el('label', 'fld' + (cls ? ' ' + cls : '')); l.append(el('span', null, label), node); return l; };
+  const q = el('input', null, null, { type: 'search', id: 'f-q', placeholder: 'Prénom, nom, ville ou métier', autocomplete: 'off' }); q.value = FIL.q;
+  q.addEventListener('input', () => { FIL.q = q.value; shown = 40; renderResults(); });
+  const more = el('details', 'morefil'); more.open = innerWidth > 860 || ['job', 'era', 'from', 'to', 'br', 'place'].some(k => FIL[k] !== '');
+  more.append(el('summary', null, 'Métier, époque, branche, lieu'));
+  const grid = el('div', 'fgrid');
+  const sel = (k, all) => { const s = el('select', null, null, { id: 'f-' + k, 'data-all': all }); s.addEventListener('change', () => { FIL[k] = s.value; shown = 40; renderResults(); }); return s; };
+  grid.append(field('Métier', sel('job', 'Tous les métiers')), field('Époque de naissance', sel('era', 'Toutes les époques')), field('Branche', sel('br', 'Toute la famille')), field('Lieu', sel('place', 'Tous les lieux')));
+  const yr = el('fieldset', 'fld yrs'); yr.append(el('legend', null, 'Né entre'));
+  ['from', 'to'].forEach((k, i) => { const n = el('input', null, null, { type: 'number', inputmode: 'numeric', id: 'f-' + k, min: 1500, max: 2030, placeholder: i ? '1900' : '1600', 'aria-label': i ? 'Jusqu’en' : 'À partir de' }); n.value = FIL[k];
+    n.addEventListener('input', () => { FIL[k] = n.value.length === 4 ? n.value : ''; shown = 40; renderResults(); }); if (i) yr.append(el('i', null, 'et')); yr.append(n); });
+  const so = sel('sort', ''); [['nom', 'Nom de famille'], ['vieux', 'Du plus ancien au plus récent'], ['jeune', 'Du plus récent au plus ancien']].forEach(([v, t]) => so.append(new Option(t, v)));
+  so.value = FIL.sort; grid.append(yr, field('Classer par', so)); more.append(grid);
+  f.append(field('Nom ou mot', q, 'q'), more);
+}
+$('#filters').addEventListener('submit', e => { e.preventDefault(); document.activeElement.blur(); });
+function fillSelect(k, vals, label, order) {
+  const s = $('#f-' + k), c = count(vals), keys = Object.keys(c); if (FIL[k] !== '' && !(FIL[k] in c)) { keys.push(String(FIL[k])); c[FIL[k]] = 0; }
+  keys.sort(order || ((a, b) => c[b] - c[a] || a.localeCompare(b, 'fr'))); s.textContent = '';
+  s.append(new Option(s.dataset.all, '')); keys.forEach(x => s.append(new Option(label(x) + ' (' + c[x] + ')', x))); s.value = FIL[k];
+}
+const FLAB = { q: v => '« ' + v + ' »', job: v => v, era: v => ERAS[v].n, from: v => 'né à partir de ' + v, to: v => 'né jusqu’en ' + v, br: v => 'branche ' + branchName(v), place: v => v };
+function renderResults() {
+  fillSelect('job', matching('job').map(id => jobOf(P[id])), x => x);
+  fillSelect('era', matching('era').map(eraIdx).filter(i => i >= 0), x => ERAS[x].n + ', ' + ERAS[x].d, (a, b) => a - b);
+  fillSelect('br', matching('br').map(id => BRANCH.of[id]), x => branchName(x), (a, b) => a - b);
+  fillSelect('place', matching('place').flatMap(id => placesOf(P[id])), x => x);
+  const r = matching();
+  const key = id => /^\p{L}/u.test(P[id].last) ? P[id].last : 'zzz'; // noms inconnus à la fin
+  const byName = (a, b) => key(a).localeCompare(key(b), 'fr') || (EST[a] || 0) - (EST[b] || 0);
+  r.sort(FIL.sort === 'nom' ? byName : (a, b) => { const x = EST[a], y = EST[b]; if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1); return FIL.sort === 'vieux' ? x - y : y - x; });
+  $('#count').textContent = r.length ? r.length.toLocaleString('fr-FR') + (r.length > 1 ? ' personnes' : ' personne') : 'Personne ne correspond. Enlève un filtre pour élargir.';
+  const act = $('#active'); act.textContent = '';
+  const on = Object.keys(FLAB).filter(k => FIL[k] !== '' && String(FIL[k]).trim());
+  on.forEach(k => act.append(btn(FLAB[k](FIL[k]) + '  ×', 'tag', () => { FIL[k] = ''; const n = $('#f-' + k); if (n) n.value = ''; renderResults(); })));
+  if (on.length > 1) act.append(btn('Tout effacer', 'link', () => { resetFilters(); buildFilters(); renderResults(); }));
+  const ul = $('#results'); ul.textContent = '';
+  r.slice(0, shown).forEach(id => { const li = el('li'); li.append(card(id, relPhrase(id))); ul.append(li); });
+  const m = $('#moreRes'); m.hidden = r.length <= shown;
+}
+$('#moreRes').addEventListener('click', () => { shown += 60; renderResults(); });
+ENTER.chercher = () => { buildFilters(); renderResults(); };
+
+// ===================== Fiche =====================
+// Repères : ce qui se passait pendant leur vie
+const HIST = [[1610, 'Mort d’Henri IV, Louis XIII devient roi'], [1643, 'Louis XIV devient roi à quatre ans'], [1685, 'Louis XIV interdit la religion protestante'], [1693, 'Grande famine dans tout le royaume'], [1709, 'Le « grand hiver » : les récoltes gèlent, on meurt de faim'], [1715, 'Mort de Louis XIV'],
+  [1774, 'Louis XVI devient roi'], [1789, 'La Révolution française commence'], [1793, 'Guerre de Vendée dans l’Ouest'], [1804, 'Napoléon devient empereur'], [1815, 'Défaite de Waterloo, retour des rois'], [1830, 'Révolution de Juillet, prise d’Alger'], [1848, 'Tous les hommes peuvent voter'],
+  [1851, 'Le train arrive à Nantes'], [1870, 'Guerre contre la Prusse, chute de Napoléon III'], [1882, 'L’école devient obligatoire'], [1889, 'Inauguration de la tour Eiffel'], [1914, 'Début de la Première Guerre mondiale'], [1918, 'Fin de la Première Guerre mondiale'], [1936, 'Premiers congés payés'],
+  [1939, 'Début de la Seconde Guerre mondiale'], [1945, 'Fin de la guerre, les femmes votent pour la première fois'], [1962, 'Indépendance de l’Algérie'], [1969, 'Premiers pas sur la Lune'], [1981, 'Abolition de la peine de mort'], [2002, 'L’euro remplace le franc']];
+function timeline(p) {
+  const it = [], by = (p.birth || {}).y, dy = (p.death || {}).y;
+  if (by) it.push({ y: by, t: 'Naissance' + (p.birth.place ? ' à ' + place1(p.birth.place) : '') });
+  unionsOf(p.id).forEach(u => {
+    if (u.fam.marr && u.fam.marr.y) it.push({ y: u.fam.marr.y, t: 'Mariage' + (u.sp && P[u.sp] ? ' avec ' + shortName(P[u.sp]) : '') + (u.fam.marr.place ? ' à ' + place1(u.fam.marr.place) : '') });
+    u.fam.ch.forEach(c => { const y = P[c] && (P[c].birth || {}).y; if (y) it.push({ y, t: 'Naissance de ' + (P[c].sex === 'F' ? 'sa fille ' : 'son fils ') + firstName(P[c]), id: c }); });
+  });
+  parentsOf(p.id).forEach((x, i) => { const y = x && P[x] && P[x].death && P[x].death.y; if (y && by && y > by && (!dy || y < dy)) it.push({ y, t: 'Mort de ' + (i ? 'sa mère' : 'son père') }); });
+  if (dy) it.push({ y: dy, t: 'Mort' + (p.death.place ? ' à ' + place1(p.death.place) : ''), last: 1 });
+  if (!it.length) return null;
+  if (by) { const end = dy || (by > 1925 ? new Date().getFullYear() : by + 50); let h = HIST.filter(([y]) => y >= by + 4 && y < end); while (h.length > 5) h = h.filter((_, i) => i % 2 === 0); h.forEach(([y, t]) => it.push({ y, t, h: 1 })); }
+  it.sort((a, b) => a.y - b.y || (a.last || 0) - (b.last || 0));
+  const ol = el('ol', 'line');
+  it.forEach(e => {
+    const li = el('li', e.h ? 'hist' : ''); li.append(el('b', null, String(e.y)));
+    const d = el('span'); d.append(e.t); const a = by ? e.y - by : null;
+    if (a > 0) d.append(el('small', null, a + ' ans')); li.append(d); ol.append(li);
+  });
+  return ol;
+}
+const sec = (title, ...nodes) => { const s = el('section', 'fsec'); s.append(el('h2', null, title), ...nodes.filter(Boolean)); return s; };
+const paras = (arr, cls) => { const d = el('div', cls || 'txt'); arr.forEach(t => d.append(el('p', null, t))); return d; };
+function docThumbs(id) {
+  const g = el('div', 'docs');
+  mediaOf(id).sort((a, b) => (a.kind === 'photo' ? 0 : 1) - (b.kind === 'photo' ? 0 : 1)).forEach(m => { const b = el('button', null, null, { type: 'button' }), im = el('img', null, null, { alt: '', loading: 'lazy' }); im.src = m.th; b.append(im, el('span', null, m.cap)); b.addEventListener('click', () => openBox(m.id)); g.append(b); });
+  return g;
+}
+ENTER.fiche = id => {
+  const v = $('#v-fiche'), p = P[id]; v.textContent = ''; if (!p) { go('chercher'); return; }
+  const w = el('article', 'wrap fiche'); w.style.setProperty('--b', branchColor(id));
+  const head = el('header', 'fhead'), m = medal(p, 'xl'); m.style.viewTransitionName = 'p-' + id; head.append(m);
+  const ht = el('div'), rel = relPhrase(id); if (rel) ht.append(el('p', 'frel', rel));
+  ht.append(el('h1', null, fullName(p)), el('p', 'lead', lifeSentence(p, true) || 'On ne connaît encore que son nom.'));
+  const ci = confInfo(p), cf = el('p', 'conf ' + ci.cls); cf.append(el('b', null, ci.label), ' ' + ci.title); ht.append(cf);
+  const act = el('div', 'acts'); act.append(btn('Voir dans l’arbre', 'main', () => { STEP.start(id); go('arbre'); }));
+  const story = () => [fullName(p), rel, lifeSentence(p, true), ...p.anec, ...p.fame, ...p.job, ...p.ctx.map(i => D.ctx[i])].filter(Boolean).join('. ').replace(/\.\./g, '.');
+  const tb = talkButton(story); if (tb) act.append(tb);
+  act.append(btn('Ajouter un souvenir', 'quiet', () => { SHARE.who = id; go('partager'); })); ht.append(act); head.append(ht); w.append(head);
+  const cols = el('div', 'fcols'), a = el('div'), b = el('div');
+  if (p.fame.length) a.append(sec('Une personnalité connue', paras(p.fame)));
+  if (p.anec.length) a.append(sec('Ce que racontent les archives', paras(p.anec, 'txt big')));
+  const tl = timeline(p); if (tl) a.append(sec('Sa vie, année par année', tl));
+  if (p.notes.length) a.append(sec('Dans les registres', paras(p.notes)));
+  // Famille
+  const fam = el('div', 'fam'), grp = (t, ids, sub) => { ids = ids.filter(x => x && P[x]); if (!ids.length) return; fam.append(el('h3', null, t)); ids.forEach(x => fam.append(card(x, sub && sub(x)))); };
+  const [fa, mo] = parentsOf(id); grp('Parents', [fa, mo]);
+  unionsOf(id).forEach(u => { grp(u.fam.marr ? (p.sex === 'F' ? 'Époux' : 'Épouse') : 'Conjoint', [u.sp]); grp(u.fam.ch.length > 1 ? 'Enfants' : 'Enfant', u.fam.ch); });
+  grp('Frères et sœurs', siblingsOf(id).map(s => s.id));
+  if (fam.children.length) b.append(sec('Sa famille', fam));
+  const job = jobOf(p), ji = JOBILL[job];
+  if (job && (ji || p.job.length)) b.append(sec('Son métier', el('p', 'jobn', job), ji && EST[id] < 1930 ? illuFigure(ji) : null, p.job.length ? paras(p.job) : null, btn('Voir les autres : ' + job.toLowerCase(), 'link', () => { resetFilters(); FIL.job = job; go('chercher'); })));
+  w.append(cols); cols.append(a, b);
+  if (mediaOf(id).length) a.append(sec('Photos et documents', docThumbs(id)));
+  if (p.ctx.length || eraIdx(id) >= 0) {
+    const s = sec('À son époque'), e = eraIdx(id), pi = placeIllu(p); if (pi) s.append(illuFigure(pi));
+    p.ctx.forEach((i, n) => { const t = D.ctx[i], k = t.search(/[.!?] /), titled = k > 0 && k < 90, d = el('details', 'ctx'); d.open = n === 0; d.append(el('summary', null, titled ? t.slice(0, k) : 'Repère'), el('p', null, titled ? t.slice(k + 2) : t)); s.append(d); });
+    if (e >= 0) s.append(btn('Entrer dans cette époque : ' + ERAS[e].n, 'link', () => go('epoques', ERAS[e].k))); a.append(s);
+  }
+  if (p.src.length) {
+    const d = el('details', 'ctx srcs'), ul = el('ul'); d.append(el('summary', null, 'D’où viennent ces informations' + NB + '?'), ul);
+    p.src.forEach(s => { const x = S[s]; if (!x) return; const li = el('li', null, x.title); if (/^https:\/\//.test(x.url)) { const l = el('a', null, 'Ouvrir', { target: '_blank', rel: 'noopener noreferrer', href: x.url }); li.append(' ', l); } ul.append(li); }); a.append(d);
+  }
+  v.append(w);
+};
+
+// ===================== Images en grand =====================
+let bz = 1, boxM = null, boxBack = null;
+function openBox(mid) {
+  const m = M[mid]; if (!m) return; boxM = m; bz = 1; boxBack = document.activeElement; const im = $('#boxImg'); im.src = m.th; im.alt = m.cap; fullSrc(m).then(u => { if (boxM === m) im.src = u; }); boxZoom();
+  const s = $('#boxSide'), doc = m.doc && D.docs[m.doc]; s.textContent = ''; s.append(el('p', 'bcap', m.cap));
+  if (doc) { const d = el('details'); d.open = innerWidth > 1000; d.append(el('summary', null, 'Lire le texte du document'), el('div', 'tr', doc.tr)); s.append(d); }
+  $('#box').hidden = false; $('#boxClose').focus();
+}
+function boxZoom() { const st = $('#boxScroll'), k = Math.min((st.clientWidth || innerWidth) / boxM.w, (st.clientHeight || innerHeight * .7) / boxM.h, 1.6); $('#boxImg').style.width = Math.round(boxM.w * k * bz) + 'px'; }
+$('#boxIn').addEventListener('click', () => { bz = Math.min(6, bz * 1.5); boxZoom(); });
+$('#boxOut').addEventListener('click', () => { bz = Math.max(1, bz / 1.5); boxZoom(); });
+function closeBox() { $('#box').hidden = true; if (boxBack) boxBack.focus(); }
+$('#boxClose').addEventListener('click', closeBox);
+$('#box').addEventListener('click', e => { if (e.target.id === 'boxScroll') closeBox(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#box').hidden) closeBox(); });
+
+// ===================== Partager =====================
+const SHARE = { who: null, kind: 'histoire' };
+ENTER.partager = () => {
+  const v = $('#v-partager'); v.textContent = ''; const w = el('div', 'wrap share');
+  w.append(el('h1', null, 'Partager un souvenir'), el('p', 'lead', 'Écris comme tu parles. ' + firstName(P[D.root]) + ' relit chaque envoi avant de l’ajouter au site.'));
+  const f = el('form', 'sform'), kinds = el('fieldset', 'kinds'); kinds.append(el('legend', null, 'Que veux-tu partager' + NB + '?'));
+  [['histoire', 'Une histoire'], ['photo', 'Une photo ou un document'], ['erreur', 'Une erreur à corriger']].forEach(([k, t]) => { const l = el('label'), r = el('input', null, null, { type: 'radio', name: 'k', value: k }); r.checked = SHARE.kind === k; r.addEventListener('change', () => { SHARE.kind = k; ENTER.partager(); }); l.append(r, el('span', null, t)); kinds.append(l); });
+  f.append(kinds);
+  const fld = (label, n) => { const l = el('label', 'fld'); l.append(el('span', null, label), n); return l; };
+  const dl = el('datalist', null, null, { id: 'dl' }); IDS.forEach(id => { const o = el('option'); o.value = fullName(P[id]) + (years(P[id]) ? ' (' + years(P[id]) + ')' : ''); dl.append(o); });
+  const who = el('input', null, null, { list: 'dl', placeholder: 'Un prénom ou un nom' }); if (SHARE.who) who.value = fullName(P[SHARE.who]);
+  f.append(fld('De qui s’agit-il' + NB + '?', who), dl);
+  if (SHARE.kind === 'photo') f.append(fld('Choisis la photo ou le document', el('input', null, null, { type: 'file', accept: 'image/*,application/pdf', multiple: '' })));
+  f.append(fld({ histoire: 'Raconte', photo: 'Qui voit-on, où et quand' + NB + '?', erreur: 'Qu’est-ce qui n’est pas juste' + NB + '?' }[SHARE.kind], el('textarea', null, null, { rows: 6 })));
+  const me = el('input', null, null, { placeholder: 'Ton prénom', autocomplete: 'given-name' }); if (viewer()) me.value = firstName(P[viewer()]); f.append(fld('Qui es-tu' + NB + '?', me));
+  f.append(el('button', 'btn main', 'Envoyer à ' + firstName(P[D.root]), { type: 'submit' }));
+  f.addEventListener('submit', e => { e.preventDefault(); toast('Maquette : rien n’est envoyé pour l’instant.'); });
+  w.append(f); v.append(w);
+};

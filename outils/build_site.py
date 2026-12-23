@@ -18,6 +18,7 @@ from lieux import locate
 from PIL import Image, ImageOps
 
 ITER = 600_000
+SITE_DIR = "nouveau" if "--nouveau" in sys.argv else "site"
 try:  # transcriptions des actes (fichier de la recherche, en clair : jamais publié tel quel)
     from sources_docs import DOCS, BY_FILE as DOCS_BY_FILE
 except ImportError:
@@ -71,13 +72,34 @@ def three_as_object():
     return "const THREE=(function(){\"use strict\";\n" + body + "\nreturn{" + ",".join(pairs) + "};})();"
 
 
+def sans_cotes(t):
+    """Retire les numéros de source internes (S104) et les pastilles de fiabilité."""
+    t = re.sub(r"\s*\((?:S\d+(?:, | et )?)+\)", "", t)
+    t = re.sub(r",? S\d+(?=\))", "", t)
+    return re.sub(r"\s{2,}", " ", re.sub(r"[✅🟡🔴]\s*", "", t)).strip()
+
+
+def illustrations(store=None):
+    """Tableaux et gravures d'époque (libres de droits), décrits dans site/illustrations/index.json."""
+    d = os.path.join(HERE, SITE_DIR, "illustrations")
+    idx = os.path.join(d, "index.json")
+    if not os.path.exists(idx):
+        return {}
+    out = json.load(open(idx, encoding="utf-8"))
+    for v in out.values():
+        raw = open(os.path.join(d, v.pop("f")), "rb").read()
+        v["w"], v["h"] = Image.open(io.BytesIO(raw)).size
+        v["src"] = store(raw) if store else data_uri(raw)
+    return out
+
+
 def build_data(ged_path, preuves, store=None):
     """store(raw) -> chemin du fichier chiffré ; sans store (aperçu), les images restent dans la page."""
     root = G.load(ged_path)
     st = G.settings(root)
     people, fams, sources, media = {}, {}, {}, []
     obje = {o.xref: G.obje_view(o) for o in G.records(root, "OBJE")}
-    used = {}
+    used, ctx_index = {}, {}
     for indi in G.records(root, "INDI"):
         v = G.person_view(indi)
         def ev(e):
@@ -86,9 +108,22 @@ def build_data(ged_path, preuves, store=None):
              "conf": G.conf_text(v["conf"]), "pct": G.pct_of(v["conf"]),
              "famc": v["famc"], "fams": v["fams"], "occu": v["occu"],
              "birth": ev(v["birt"]), "death": ev(v["deat"]),
-             "notes": [n for n in (faits(t) for t in v["notes"]) if n],
+             "metier": v["metier"], "epoque": v["epoque"], "classe": v["classe"],
+             "notes": [], "anec": [], "job": [], "fame": [], "ctx": [],
              "src": sorted(set(v["src"]), key=lambda s: int(s[1:]) if s[1:].isdigit() else 0),
              "photo": None}
+        for t in v["notes"]:
+            k, t = G.split_note(t)
+            if k == "ctx":  # texte commun à beaucoup de fiches : gardé une seule fois
+                t = sans_cotes(t)
+                if t not in ctx_index:
+                    ctx_index[t] = len(ctx_index)
+                d["ctx"].append(ctx_index[t])
+            elif k == "note":
+                n = faits(t)
+                if n: d["notes"].append(n)
+            else:
+                d[k].append(sans_cotes(t))
         for o in v["obje"]:
             used.setdefault(o["id"], []).append(v["id"])
             if o["prim"] and o["id"] in obje and not d["photo"]:
@@ -130,23 +165,25 @@ def build_data(ged_path, preuves, store=None):
     docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
             for d in DOCS if d["id"] in used_docs}
     return {"root": root_id, "title": st["title"] or "Notre famille", "people": people, "fams": fams,
-            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs,
+            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store),
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 
 
 def build_app(data):
-    site = os.path.join(HERE, "site")
+    site = os.path.join(HERE, SITE_DIR)
     app = open(os.path.join(site, "app.html"), encoding="utf-8").read()
     css = open(os.path.join(site, "style.css"), encoding="utf-8").read()
     fonts = "".join([font_face("Instrument Serif", "normal", 400, "instrument-serif.woff2"),
                      font_face("Instrument Serif", "italic", 400, "instrument-serif-italic.woff2"),
                      font_face("Inter", "normal", "400 600", "inter.woff2")])
+    if SITE_DIR == "nouveau":
+        fonts = "".join([font_face("Atkinson", "normal", "200 800", "atkinson-next.woff2"), font_face("Young Serif", "normal", 400, "young-serif.woff2")])
     js_dir = os.path.join(site, "js")
     js_parts = [open(os.path.join(js_dir, f), encoding="utf-8").read() for f in sorted(os.listdir(js_dir)) if f.endswith(".js")]
     data_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     # Un seul bloc (() => { ... })() : la page du mot de passe a déjà déclaré des constantes
     # globales ; tout garder dans cette fonction évite les conflits de noms.
-    js = "(() => {\n\"use strict\";\n" + three_as_object() + "\nconst D = " + data_json + ";\n" + "\n".join(js_parts) + "\n})();"
+    js = "(() => {\n\"use strict\";\n" + ("" if SITE_DIR == "nouveau" else three_as_object()) + "\nconst D = " + data_json + ";\n" + "\n".join(js_parts) + "\n})();"
     js = js.replace("</script", "<\\/script")
     # str.replace n'interprète rien dans le texte inséré
     # Typographie française : espace insécable à l'intérieur des guillemets

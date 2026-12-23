@@ -185,6 +185,11 @@ def main():
     for f, dst in (("pistes.md", ROOT), (os.path.join("outils", "sources_docs.py"), HERE)):
         if os.path.exists(os.path.join(src, f)):
             shutil.copy2(os.path.join(src, f), os.path.join(dst, os.path.basename(f)))
+    # sources_docs.py lit parfois des fichiers voisins (branche_….py) : sans eux il ne se charge pas
+    outils = os.path.join(src, "outils")
+    for f in os.listdir(outils) if os.path.isdir(outils) else []:
+        if re.fullmatch(r"branches?_\w+\.py", f):
+            shutil.copy2(os.path.join(outils, f), os.path.join(HERE, f))
     os.makedirs(os.path.join(HERE, "recherche"), exist_ok=True)
     for f in ("build_gedcom.py", "make_dossiers.py", "ameliorer_images.py"):
         if os.path.exists(os.path.join(src, "outils", f)):
