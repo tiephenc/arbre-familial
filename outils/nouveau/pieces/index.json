@@ -1,0 +1,36 @@
+{
+ "rois": {
+  "cadre": null
+ },
+ "lumieres": {
+  "cadre": null
+ },
+ "revolution": {
+  "cadre": null
+ },
+ "restauration": {
+  "cadre": null
+ },
+ "empire2": {
+  "cadre": null
+ },
+ "republique": {
+  "cadre": null
+ },
+ "guerres": {
+  "cadre": [
+   0.46469,
+   0.18768,
+   0.11617,
+   0.17426
+  ]
+ },
+ "moderne": {
+  "cadre": [
+   0.55011,
+   0.12874,
+   0.06378,
+   0.21526
+  ]
+ }
+}

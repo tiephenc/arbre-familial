@@ -169,3 +169,4 @@ dialog { border: 0; border-radius: 24px; padding: 26px; width: min(560px, calc(1
 .lig-h > div, .doc, .branch, .branch b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1240px) and (min-width: 861px) { .top { flex-wrap: wrap; gap: 6px 14px; padding: 8px 18px; } .nav { flex-wrap: wrap; gap: 0; } .nav button { padding: 0 10px; } .size { padding: 8px 12px; } }
 @media (max-width: 860px) { .branches { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); } .docs.big { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.2rem), 1fr)); } .vie-p .seg button { white-space: nowrap; padding: 0 9px; } }
+@media (max-width: 860px) { #v-arbre .seg button { padding: 0 7px; font-size: .97rem; } }

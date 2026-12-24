@@ -49,6 +49,10 @@ def commune(place):
         for q in (p, re.sub(r"\s*\).*| \d+e?r?( arrondissement)?$", "", p)):
             if q in COORDS:
                 return COORDS[q]
+    t = _n(place or "")
+    for k, la, lo in L:
+        if k in t and "," in place:
+            return (la, lo, place.split(",")[0].strip(" ?"), "")
     return None
 
 

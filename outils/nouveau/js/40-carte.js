@@ -78,7 +78,7 @@ const CARTE = (() => {
     year = null; info.textContent = ''; playing = false; b.textContent = 'Voir la famille voyager'; draw();
   }
   function size() { const r = cv.parentNode.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
-  function enter() {
+  function enter(vers) {
     prepare(); const v = $('#v-carte'); v.textContent = ''; sel = null; year = null;
     const w = el('div', 'wrap mapwrap'), nb = places.length; w.append(el('h1', null, 'La carte de la famille'), el('p', 'lead', `${nb} lieux où quelqu’un de la famille est né, s’est marié ou est mort. Touche un rond pour voir qui y a vécu.`));
     const bar = el('div', 'mapbar'), go = el('select', null, null, { 'aria-label': 'Aller vers' }); go.append(new Option('Aller vers…', '')); VUES.forEach((x, i) => go.append(new Option(x[0], i))); go.addEventListener('change', () => { if (go.value !== '') { show(null); flyTo(fit(VUES[go.value].slice(1))); go.value = ''; } });
@@ -87,14 +87,14 @@ const CARTE = (() => {
     const box = el('div', 'map'); cv = el('canvas', null, null, { tabindex: '0', role: 'img', 'aria-label': 'Carte des lieux de la famille. La liste des lieux est donnée plus bas.' }); cx = cv.getContext('2d'); info = el('div', 'mapyear', null, { 'aria-live': 'off' });
     const z = el('div', 'mapz glass'); z.append(btn('+', '', () => flyTo({ ...V, s: V.s * 2 }, 350)), btn('−', '', () => flyTo({ ...V, s: Math.max(300, V.s / 2) }, 350))); z.firstChild.setAttribute('aria-label', 'Agrandir'); z.lastChild.setAttribute('aria-label', 'Réduire');
     panel = el('aside', 'mapp'); panel.hidden = true; box.append(cv, info, z, panel); w.append(box);
-    const d = el('details', 'ctx maplist'); d.append(el('summary', null, 'La liste de tous les lieux')); const ul = el('div', 'jobs'); places.slice().sort((a, b) => b.ev.length - a.ev.length).forEach(p => ul.append(btn(p.n + ' (' + p.ev.length + ')', 'tag', () => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); flyTo({ x: p.xy[0], y: p.xy[1], s: 60000 }).then(() => show(p)); }))); d.append(ul); w.append(d); v.append(w);
-    const start = () => { size(); if (!W) return; V = fit(VUES[0].slice(1)); draw(); if (!REDUCED) setTimeout(() => VIEW === 'carte' && !sel && flyTo(fit(VUES[1].slice(1)), 1800), 900); else { V = fit(VUES[1].slice(1)); draw(); } };
+    const d = el('details', 'ctx maplist'); d.append(el('summary', null, 'La liste de tous les lieux')); const ul = el('div', 'jobs'); places.slice().sort((a, b) => b.ev.length - a.ev.length).forEach(p => ul.append(btn(p.n + ' (' + p.ev.length + ')', 'tag', () => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); flyTo({ x: p.xy[0], y: p.xy[1], s: 300000 }).then(() => show(p)); }))); d.append(ul); w.append(d); v.append(w);
+    const start = () => { size(); if (!W) return; V = fit(VUES[0].slice(1)); draw(); if (!REDUCED) vers || setTimeout(() => VIEW === 'carte' && !sel && flyTo(fit(VUES[1].slice(1)), 1800), 900); else { V = fit(VUES[1].slice(1)); draw(); } };
     requestAnimationFrame(start); new ResizeObserver(() => { if (box.isConnected && W) { size(); draw(); } }).observe(box);
     gestes(cv, { pan: (dx, dy) => { cancelAnimationFrame(fly); V.x -= dx / V.s; V.y += dy / V.s; limit(); redraw(); }, zoom: (k, x, y) => { cancelAnimationFrame(fly); zoom(k, x, y); }, tap: pick, moving: x => { cv.style.cursor = x ? 'grabbing' : 'grab'; } });
   }
-  return { enter, goto(place) { const p = places && places.find(p => p.n === place); if (p) { flyTo({ x: p.xy[0], y: p.xy[1], s: 60000 }).then(() => show(p)); } } };
+  return { enter, goto(place) { const p = places && places.find(p => p.n === place), z = 300000; if (!p) return; if (SMALL()) $('.map').scrollIntoView({ block: 'center' }); flyTo({ x: p.xy[0], y: p.xy[1] - (SMALL() ? H * .2 / z : 0), s: z }).then(() => show(p)); } };
 })();
-ENTER.carte = arg => { CARTE.enter(); if (arg) setTimeout(() => CARTE.goto(decodeURIComponent(arg)), 1000); };
+ENTER.carte = arg => { CARTE.enter(arg); if (arg) setTimeout(() => CARTE.goto(decodeURIComponent(arg)), 1000); };
 // Déplacer, pincer, molette : partagé par la carte et la tapisserie
 function gestes(c, on) {
   const pts = new Map(); let moved = 0, last = null; c.style.touchAction = 'none';
