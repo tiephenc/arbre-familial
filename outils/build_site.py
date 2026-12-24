@@ -268,12 +268,25 @@ def derive_key(password):
     return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER).derive(pw), salt
 
 
-def encrypt(html, key, salt):
+def enveloppe():
+    """Publier sans connaître le mot de passe : le site est chiffré avec une clé tirée au hasard, et cette clé est elle-même
+    chiffrée par le mot de passe de la famille (page outils/choisir-mot-de-passe.html, sur l'ordinateur de Tiéphen).
+    SITE_CLE : fichier local, jamais publié, {"cle": base64, "code": "s.i.w.n"}."""
+    e = json.load(open(os.environ["SITE_CLE"], encoding="utf-8"))
+    s, i, w, n = e["code"].strip().split(".")
+    if len(base64.b64decode(s)) != 16 or len(base64.b64decode(i)) != 12 or len(base64.b64decode(w)) != 48:
+        sys.exit("Code de publication incomplet : rien n'a été publié.")
+    return base64.b64decode(e["cle"]), base64.b64decode(s), {"i": i, "c": w, "n": int(n)}
+
+
+def encrypt(html, key, salt, env=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     iv = os.urandom(12)
     ct = AESGCM(key).encrypt(iv, html.encode("utf-8"), None)
     payload = {"s": base64.b64encode(salt).decode(), "i": base64.b64encode(iv).decode(), "n": ITER,
                "c": base64.b64encode(ct).decode()}
+    if env:
+        payload.update(n=env["n"], w={"i": env["i"], "c": env["c"]})
     f = os.path.join(HERE, SITE_DIR, "lock.html")
     if os.path.exists(f):  # page du mot de passe du nouveau site : mêmes polices, une pièce vide en fond (aucune donnée de la famille)
         fond = base64.b64encode(open(os.path.join(HERE, SITE_DIR, "pieces", "entree.webp"), "rb").read()).decode()
@@ -331,18 +344,22 @@ def main():
         open(out, "w", encoding="utf-8", newline="\n").write(build_app(data))
         print(f"APERÇU EN CLAIR (ne pas publier) : {len(data['people'])} personnes, {len(data['media'])} images -> {out}")
         return
-    password = os.environ.get("SITE_PASSWORD", "")
-    if not password.strip() and "--demander" in sys.argv:
-        import getpass
-        password = getpass.getpass("Mot de passe de la famille (rien ne s'affiche, c'est normal) : ")
-        if password != getpass.getpass("Retape-le pour vérifier : "):
-            sys.exit("Les deux mots de passe sont différents : rien n'a été publié.")
-    if len(password.strip()) < 6:
-        sys.exit("Mot de passe absent ou trop court (6 caractères au moins) : rien n'a été publié.")
-    key, salt = derive_key(password)
+    env = None
+    if os.environ.get("SITE_CLE"):
+        key, salt, env = enveloppe()
+    else:
+        password = os.environ.get("SITE_PASSWORD", "")
+        if not password.strip() and "--demander" in sys.argv:
+            import getpass
+            password = getpass.getpass("Mot de passe de la famille (rien ne s'affiche, c'est normal) : ")
+            if password != getpass.getpass("Retape-le pour vérifier : "):
+                sys.exit("Les deux mots de passe sont différents : rien n'a été publié.")
+        if len(password.strip()) < 6:
+            sys.exit("Mot de passe absent ou trop court (6 caractères au moins) : rien n'a été publié.")
+        key, salt = derive_key(password)
     store, clean = media_store(out_dir, key)
     data = build_data(ged, preuves, store)
-    open(out, "w", encoding="utf-8", newline="\n").write(encrypt(build_app(data), key, salt))
+    open(out, "w", encoding="utf-8", newline="\n").write(encrypt(build_app(data), key, salt, env))
     clean()
     bump_sw(out_dir)
     print(f"{len(data['people'])} personnes, {len(data['media'])} images (chiffrées dans m/), page {os.path.getsize(out) // 1024} Ko -> {out}")

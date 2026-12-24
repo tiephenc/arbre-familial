@@ -76,7 +76,9 @@ document.getElementById('f').addEventListener('submit', async e => {
     const pw = new TextEncoder().encode(document.getElementById('pw').value.trim().normalize('NFC').toLowerCase());
     const base = await crypto.subtle.importKey('raw', pw, 'PBKDF2', false, ['deriveKey']);
     const keep = document.getElementById('keep').checked;
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, keep, ['decrypt']);
+    let key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(P.s), iterations: P.n, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, keep, ['decrypt']);
+    // Clé enveloppée : le mot de passe ouvre la clé du site, et la clé ouvre le site
+    if (P.w) key = await crypto.subtle.importKey('raw', await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(P.w.i) }, key, b64(P.w.c)), { name: 'AES-GCM' }, keep, ['decrypt']);
     const plain = await decrypt(key);
     if (keep) { try { localStorage.setItem(KEY, JSON.stringify({ s: P.s, k: await crypto.subtle.exportKey('jwk', key) })); } catch (x) { /* stockage indisponible */ } }
     show(plain, key);
