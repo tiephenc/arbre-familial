@@ -62,16 +62,28 @@ function siblingsOf(id) {
 function photoOf(p) { return p && p.photo && M[p.photo.m] ? { m: M[p.photo.m], crop: p.photo.crop } : null; }
 function mediaOf(id) { return D.media.filter(m => m.who.includes(id)); }
 
-// Image en grand : dans l'aperçu elle est dans la page ; sur le site publié elle est chiffrée
-// dans m/xxx.bin et déchiffrée ici avec la clé laissée par la page du mot de passe.
-const FULL = {};
-function fullSrc(m) {
-  if (!m.src.startsWith('m/')) return Promise.resolve(m.src);
-  return FULL[m.id] || (FULL[m.id] = fetch(m.src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-    .then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, window.__ARBRE_CLE, b.slice(12)))
-    .then(p => URL.createObjectURL(new Blob([p], { type: 'image/webp' })))
-    .catch(() => { delete FULL[m.id]; return m.th; }));
+// Une image peut être dans la page (data:), chiffrée dans m/xxx.bin (site publié : déchiffrée ici avec
+// la clé laissée par la page du mot de passe), ou rangée dans un paquet voisin de la page (aperçu, « p:3:12 »).
+const FULL = {}, PAQ = {};
+window.__PAQUET = (n, lot) => { PAQ[n].ok(lot); };
+function paquet(n) {
+  if (!PAQ[n]) { const q = PAQ[n] = {}; q.p = new Promise((ok, ko) => { q.ok = ok; const s = document.createElement('script'); s.src = D.paquets + '/p' + n + '.js'; s.onerror = ko; document.head.append(s); }); }
+  return PAQ[n].p;
 }
+const octets = b => { const t = atob(b), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; };
+function ouvrir(src) {
+  if (FULL[src]) return FULL[src];
+  const url = b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }));
+  let p;
+  if (src.startsWith('m/')) p = fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, window.__ARBRE_CLE, b.slice(12))).then(url);
+  else if (src.startsWith('p:')) { const [, n, k] = src.split(':'); p = paquet(n).then(l => url(octets(l[k]))); }
+  else return Promise.resolve(src);
+  FULL[src] = p; p.catch(() => { delete FULL[src]; }); return p;
+}
+const fullSrc = m => ouvrir(m.src).catch(() => m.th);
+// Vignette : chargée seulement quand elle approche de l'écran
+const VOIR = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { VOIR.unobserve(e.target); ouvrir(e.target.dataset.v).then(u => { e.target.src = u; }, () => {}); } }), { rootMargin: '600px' });
+function vignette(m, im) { im = im || el('img', null, null, { alt: '', loading: 'lazy' }); im.width = m.w; im.height = m.h; if (m.th.startsWith('data:')) im.src = m.th; else { im.dataset.v = m.th; VOIR.observe(im); } return im; }
 // ---------- Liens de parenté ----------
 function ancestorsDist(id) {
   const d = new Map([[id, 0]]), q = [id];

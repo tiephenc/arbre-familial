@@ -3,7 +3,7 @@
 On cherche, dans l'ordre, le premier nom contenu dans le texte du lieu : les plus précis d'abord
 (arrondissements, hameaux), puis les communes. Un lieu inconnu n'apparaît simplement pas sur la carte.
 """
-import unicodedata
+import json, os, re, unicodedata
 
 L = [
     ("paris 20", 48.864, 2.399), ("paris 19", 48.887, 2.382), ("paris 14", 48.833, 2.326), ("paris 10", 48.876, 2.360),
@@ -22,6 +22,8 @@ L = [
     ("clisson", 47.087, -1.280), ("chateauneuf", 46.983, -1.917), ("bouguenais", 47.183, -1.617), ("bouaye", 47.150, -1.683),
     ("bolton", 53.577, -2.428), ("bois-de-cene", 46.950, -1.967), ("berlin", 52.520, 13.405), ("balagny-sur-therain", 49.240, 2.300),
     ("aix-en-provence", 43.530, 5.447),
+    ("apremont, oise", 49.226, 2.513), ("creil", 49.258, 2.483), ("sainte-pazanne", 47.104, -1.810), ("le port, la reunion", -20.935, 55.292),
+    ("sixt-sur-aff", 47.775, -2.078), ("saint-philbert-de-grand", 47.036, -1.641),
 ]
 
 
@@ -29,7 +31,31 @@ def _n(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
 
+def _coords():
+    """Toutes les communes de l'arbre (lieux_coords.json : fichier privé de la recherche, copié par l'import)."""
+    p = os.path.join(os.environ.get("ARBRE_LIEUX") or os.path.dirname(os.path.abspath(__file__)), "lieux_coords.json")
+    if not os.path.exists(p):
+        return {}
+    return {_n(k): (v[0], v[1], k, v[2] if len(v) > 2 else "") for k, v in json.load(open(p, encoding="utf-8")).items()}
+
+
+COORDS = _coords()
+
+
+def commune(place):
+    """(latitude, longitude, commune, département ou pays), ou None. « Domélien, Royaucourt, Oise » donne Royaucourt."""
+    parts = [_n(p).strip() for p in re.split(r"[,(]", place or "")]
+    for p in parts:
+        for q in (p, re.sub(r"\s*\).*| \d+e?r?( arrondissement)?$", "", p)):
+            if q in COORDS:
+                return COORDS[q]
+    return None
+
+
 def locate(place):
+    c = commune(place)
+    if c:
+        return [c[0], c[1]]
     t = _n(place or "")
     for k, la, lo in L:
         if k in t:

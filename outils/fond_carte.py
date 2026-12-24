@@ -5,6 +5,7 @@ Les données sont simplifiées (Douglas-Peucker) et réduites à la zone Europe 
 """
 import json, os, sys, math
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 BOX = (-12.0, 28.0, 17.0, 59.0)          # lon min, lat min, lon max, lat max
 TOL = 0.012                              # ~1 km
 RIVERS = {"Loire", "Seine", "Garonne", "Rhône", "Marne", "Thames", "Rhin", "Rhine"}

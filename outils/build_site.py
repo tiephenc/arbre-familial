@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gedcom as G
 from faits import faits
-from lieux import locate
+from lieux import commune, locate
 from PIL import Image, ImageOps
 
 ITER = 600_000
@@ -47,6 +47,48 @@ def encode(im, size, q):
     im = im.copy(); im.thumbnail((size, size))
     b = io.BytesIO(); im.save(b, "WEBP", quality=q, method=6)
     return b.getvalue()
+
+
+def type_acte(cap):
+    """Sorte de document d'après sa légende, pour les filtres du site."""
+    t = unicodedata.normalize("NFD", cap.lower()); t = "".join(c for c in t if not unicodedata.combining(c))
+    for k, r in (("mariage", r"mariage|fiancailles|noce|\bbans\b|contrat"), ("naissance", r"naissance|baptem|\bne[es]? "), ("deces", r"deces|sepulture|inhum|\bmort"),
+                 ("recensement", r"recensement|denombrement"), ("militaire", r"matricule|militaire|soldat|conscri|regiment")):
+        if re.search(r, t): return k
+    return "autre"
+
+
+class Paquets:
+    """Aperçu : les images en grand sont rangées à côté de la page, par paquets lus seulement au besoin
+    (un fichier .js se charge même quand la page est ouverte par un double-clic)."""
+    def __init__(self, dossier, taille=6_000_000):
+        self.d, self.max, self.lot, self.n, self.poids = dossier, taille, [], 0, 0
+        os.makedirs(dossier, exist_ok=True)
+        for f in os.listdir(dossier):
+            if re.fullmatch(r"p\d+\.js", f): os.remove(os.path.join(dossier, f))
+
+    def __call__(self, raw):
+        if self.poids > self.max: self.fin()
+        self.lot.append(base64.b64encode(raw).decode()); self.poids += len(self.lot[-1])
+        return f"p:{self.n}:{len(self.lot) - 1}"
+
+    def fin(self):
+        if self.lot:
+            open(os.path.join(self.d, f"p{self.n}.js"), "w", encoding="ascii").write(f"window.__PAQUET({self.n},{json.dumps(self.lot)});")
+            self.n += 1; self.lot = []; self.poids = 0
+
+
+def image_pretes(args):
+    """Image et vignette encodées (une par processus). Résultat gardé dans outils/.cache_images si le fichier n'a pas changé."""
+    import hashlib
+    path, kind = args
+    st = os.stat(path); d = os.path.join(os.environ.get("ARBRE_CACHE") or os.path.join(HERE, ".cache_images")); os.makedirs(d, exist_ok=True)
+    c = os.path.join(d, hashlib.sha256(f"v2|{os.path.basename(path)}|{st.st_size}|{kind}".encode()).hexdigest()[:24])
+    if not (os.path.exists(c + ".g") and os.path.exists(c + ".p")):
+        im = prepare(path, kind)
+        gros, petit = (encode(im, 1920, 86), encode(im, 900, 72)) if kind == "photo" else (encode(im, 1700, 66), encode(im, 340, 56))
+        open(c + ".g", "wb").write(gros); open(c + ".p", "wb").write(petit)
+    return open(c + ".g", "rb").read(), open(c + ".p", "rb").read()
 
 
 def data_uri(raw):
@@ -89,7 +131,19 @@ def illustrations(store=None):
     for v in out.values():
         raw = open(os.path.join(d, v.pop("f")), "rb").read()
         v["w"], v["h"] = Image.open(io.BytesIO(raw)).size
-        v["src"] = store(raw) if store else data_uri(raw)
+        v["src"] = store(raw) if store and not isinstance(store, Paquets) else data_uri(raw)
+    return out
+
+
+def pieces(store=None):
+    """Les pièces d'époque (images de synthèse faites par outils/pieces, sans rien de la famille)."""
+    d = os.path.join(HERE, SITE_DIR, "pieces"); idx = os.path.join(d, "index.json")
+    if not os.path.exists(idx):
+        return {}
+    out = json.load(open(idx, encoding="utf-8"))
+    for k, v in out.items():
+        raw = open(os.path.join(d, k + ".webp"), "rb").read()
+        v["src"] = store(raw) if store and not isinstance(store, Paquets) else data_uri(raw)
     return out
 
 
@@ -103,7 +157,7 @@ def build_data(ged_path, preuves, store=None):
     for indi in G.records(root, "INDI"):
         v = G.person_view(indi)
         def ev(e):
-            return {"date": G.fr_date(e["date"]), "place": e["place"].replace(", France", ""), "y": G.year_of(e["date"]), "ll": locate(e["place"])} if e else None
+            return {"date": G.fr_date(e["date"]), "place": e["place"].replace(", France", ""), "y": G.year_of(e["date"]), "ll": locate(e["place"]), "c": (commune(e["place"]) or [0, 0, ""])[2]} if e else None
         d = {"id": v["id"], "first": v["first"], "last": v["last"], "sex": v["sex"],
              "conf": G.conf_text(v["conf"]), "pct": G.pct_of(v["conf"]),
              "famc": v["famc"], "fams": v["fams"], "occu": v["occu"],
@@ -133,29 +187,36 @@ def build_data(ged_path, preuves, store=None):
     for f in G.records(root, "FAM"):
         v = G.fam_view(f)
         if v["marr"]:
-            v["marr"] = {"date": G.fr_date(v["marr"]["date"]), "place": v["marr"]["place"].replace(", France", ""), "src": v["marr"]["src"], "ll": locate(v["marr"]["place"]), "y": G.year_of(v["marr"]["date"])}
+            v["marr"] = {"date": G.fr_date(v["marr"]["date"]), "place": v["marr"]["place"].replace(", France", ""), "src": v["marr"]["src"], "ll": locate(v["marr"]["place"]), "c": (commune(v["marr"]["place"]) or [0, 0, ""])[2], "y": G.year_of(v["marr"]["date"])}
         fams[v["id"]] = v
     for s in G.records(root, "SOUR"):
         v = G.source_view(s)
         sources[v["id"]] = {"title": v["title"], "url": v["url"], "note": faits(v["note"])}
-    hero = None
+    hero, attente = None, 0
+    publie = store is not None and not isinstance(store, Paquets)
+    todo = []
     for mid, o in obje.items():
         p = os.path.join(preuves, o["file"])
         if not os.path.exists(p):
-            print(f"  ! image introuvable, ignorée : {o['file']}")
-            continue
-        kind = "photo" if o["kind"] == "photo" else "document"
-        im = prepare(p, kind)
-        full = encode(im, 1920, 86 if kind == "photo" else 74)
-        th = encode(im, 900 if kind == "photo" else 420, 72)
+            print(f"  ! image introuvable, ignorée : {o['file']}"); continue
+        if o["attente"] and publie:  # autorisation de diffusion pas encore reçue
+            attente += 1; continue
+        todo.append((mid, o, p, "photo" if o["kind"] in ("photo", "carte") else "document"))
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor() as ex:
+        images = list(ex.map(image_pretes, [(p, k) for _, _, p, k in todo], chunksize=4))
+    for (mid, o, p, kind), (full, th) in zip(todo, images):
         w, h = Image.open(io.BytesIO(full)).size
-        m = re.match(r"(\d{4})", os.path.basename(o["file"]))
+        m = re.search(r"\b(1[5-9]\d\d|20\d\d)\b", o["cap"]) or re.match(r"(\d{4})", os.path.basename(o["file"]))
         doc = DOCS_BY_FILE.get(o["file"])
-        media.append({"id": mid, "src": store(full) if store else data_uri(full), "th": data_uri(th), "w": w, "h": h, "kind": kind,
-                      "cap": o["cap"], "who": [x for x in used.get(mid, []) if x in people],
+        media.append({"id": mid, "src": store(full) if store else data_uri(full), "th": store(th) if publie and o["kind"] != "photo" else data_uri(th), "w": w, "h": h,
+                      "kind": o["kind"] if o["kind"] in ("photo", "carte") else "document", "type": type_acte(o["cap"]),
+                      "cap": o["cap"], "who": [x for x in used.get(mid, []) if x in people], "ll": locate(o["lieu"]) if o["lieu"] else None,
                       "year": int(m.group(1)) if m else None, "doc": doc["id"] if doc else None})
         if o["accueil"] and not hero:
             hero = mid
+    if attente:
+        print(f"  {attente} images en attente d'autorisation : gardées hors du site publié.")
     if not hero:
         hero = next((m["id"] for m in media if m["kind"] == "photo"), None)
     pistes_path = os.path.join(os.path.dirname(os.path.abspath(ged_path)), "pistes.md")
@@ -165,7 +226,7 @@ def build_data(ged_path, preuves, store=None):
     docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
             for d in DOCS if d["id"] in used_docs}
     return {"root": root_id, "title": st["title"] or "Notre famille", "email": st["email"], "people": people, "fams": fams,
-            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store),
+            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store), "pieces": pieces(store),
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 
 
@@ -213,7 +274,13 @@ def encrypt(html, key, salt):
     ct = AESGCM(key).encrypt(iv, html.encode("utf-8"), None)
     payload = {"s": base64.b64encode(salt).decode(), "i": base64.b64encode(iv).decode(), "n": ITER,
                "c": base64.b64encode(ct).decode()}
-    lock = open(os.path.join(HERE, "site_lock.html"), encoding="utf-8").read()
+    f = os.path.join(HERE, SITE_DIR, "lock.html")
+    if os.path.exists(f):  # page du mot de passe du nouveau site : mêmes polices, une pièce vide en fond (aucune donnée de la famille)
+        fond = base64.b64encode(open(os.path.join(HERE, SITE_DIR, "pieces", "entree.webp"), "rb").read()).decode()
+        lock = (open(f, encoding="utf-8").read().replace("/*__FONTS__*/", font_face("Atkinson", "normal", "200 800", "atkinson-next.woff2") + font_face("Young Serif", "normal", 400, "young-serif.woff2"))
+                .replace("/*__FOND__*/", "data:image/webp;base64," + fond))
+    else:
+        lock = open(os.path.join(HERE, "site_lock.html"), encoding="utf-8").read()
     return lock.replace("/*__PAYLOAD__*/null", json.dumps(payload))
 
 
@@ -258,7 +325,9 @@ def main():
     out_dir = os.path.dirname(os.path.abspath(out))
     os.makedirs(out_dir, exist_ok=True)
     if apercu:
-        data = build_data(ged, preuves)
+        paquets = Paquets(os.path.splitext(out)[0] + "-images")
+        data = build_data(ged, preuves, paquets); paquets.fin()
+        data["paquets"] = os.path.basename(paquets.d)
         open(out, "w", encoding="utf-8", newline="\n").write(build_app(data))
         print(f"APERÇU EN CLAIR (ne pas publier) : {len(data['people'])} personnes, {len(data['media'])} images -> {out}")
         return

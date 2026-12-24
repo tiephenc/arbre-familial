@@ -21,7 +21,9 @@
     <button data-go="arbre">L’arbre</button>
     <button data-go="chercher">Chercher</button>
     <button data-go="epoques">Les époques</button>
-    <button data-go="partager">Partager un souvenir</button>
+    <button data-go="carte">La carte</button>
+    <button data-go="documents">Documents</button>
+    <button data-go="partager">Partager</button>
   </nav>
   <button class="size" id="size" aria-label="Agrandir le texte"><span aria-hidden="true">A</span><b aria-hidden="true">A</b><i>Texte plus grand</i></button>
 </header>
@@ -34,10 +36,14 @@
         <h1 id="treeTitle">L’arbre</h1>
         <div class="seg" role="group" aria-label="Façon de voir l’arbre">
           <button data-tmode="pas" aria-pressed="true">Pas à pas</button>
-          <button data-tmode="tout" aria-pressed="false">Tout l’arbre</button>
+          <button data-tmode="tapisserie" aria-pressed="false">Tapisserie</button>
+          <button data-tmode="lignees" aria-pressed="false">Les lignées</button>
+          <button data-tmode="tout" aria-pressed="false">Éventail</button>
         </div>
       </div>
       <div id="treePas"></div>
+      <div id="treeTap" hidden></div>
+      <div id="treeLig" hidden></div>
       <div id="treeTout" hidden></div>
     </div>
   </section>
@@ -51,6 +57,8 @@
     </div>
   </section>
   <section class="view" id="v-epoques"></section>
+  <section class="view" id="v-carte"></section>
+  <section class="view" id="v-documents"></section>
   <section class="view" id="v-partager"></section>
   <section class="view" id="v-fiche"></section>
 </main>
@@ -61,7 +69,7 @@
   <button data-go="arbre"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="18" r="2.7"/><circle cx="6" cy="6" r="2.7"/><circle cx="18" cy="6" r="2.7"/><path d="M6 8.7v1.8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8.7M12 12.5v2.8"/></svg>Arbre</button>
   <button data-go="chercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m20 20-5-5"/></svg>Chercher</button>
   <button data-go="epoques"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V5.5L15 4v16M15 6h3v14M4 20h16M12 12v1.5"/></svg>Époques</button>
-  <button data-go="partager"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.5V16L16 5l3.5 3.5-11 11zM13.5 7.5 17 11"/></svg>Partager</button>
+  <button id="plus" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>Plus</button>
 </nav>
 
 <div class="box" id="box" role="dialog" aria-modal="true" aria-label="Image agrandie" hidden>

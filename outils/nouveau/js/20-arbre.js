@@ -123,11 +123,13 @@ function renderFan() {
   sv.addEventListener('click', e => { const g = e.target.closest('.seg-g'); if (g) pick(g.dataset.id); });
   if (FAN.sel) pick(FAN.sel); else info.append(el('p', 'fi-0', 'Touche une case de l’arbre pour voir qui c’est.'));
 }
+let tapGo = null;
 ENTER.arbre = arg => {
-  if (arg === 'tout') TMODE = 'tout';
-  const tout = TMODE === 'tout'; $('#treePas').hidden = tout; $('#treeTout').hidden = !tout;
+  const [mode, id] = (arg || '').split('.'); if (['pas', 'tapisserie', 'tout', 'lignees'].includes(mode)) TMODE = mode; if (id && P[id]) tapGo = id;
+  const box = { pas: '#treePas', tapisserie: '#treeTap', tout: '#treeTout', lignees: '#treeLig' }; for (const k in box) $(box[k]).hidden = k !== TMODE;
   $$('[data-tmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tmode === TMODE)));
-  tout ? renderFan() : renderStep();
+  document.body.dataset.tmode = TMODE;
+  if (TMODE === 'tapisserie') { TAP.enter($('#treeTap'), { id: tapGo }); tapGo = null; } else ({ pas: renderStep, tout: renderFan, lignees: renderLignees })[TMODE]();
 };
-$$('[data-tmode]').forEach(b => b.addEventListener('click', () => { TMODE = b.dataset.tmode; morph(() => ENTER.arbre()); }));
+$$('[data-tmode]').forEach(b => b.addEventListener('click', () => { TMODE = b.dataset.tmode; setAddress('#arbre/' + TMODE, 'replaceState'); morph(() => ENTER.arbre()); }));
 let fanW = innerWidth; addEventListener('resize', () => { if (VIEW === 'arbre' && TMODE === 'tout' && (innerWidth < 720) !== (fanW < 720)) renderFan(); fanW = innerWidth; });

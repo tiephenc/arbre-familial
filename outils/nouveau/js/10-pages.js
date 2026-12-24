@@ -1,5 +1,5 @@
 // ===================== Navigation =====================
-const PAGES = ['accueil', 'arbre', 'chercher', 'epoques', 'partager', 'fiche'], ENTER = {};
+const PAGES = ['accueil', 'arbre', 'chercher', 'epoques', 'carte', 'documents', 'partager', 'fiche'], ENTER = {};
 // Un aperçu intégré (iframe) peut interdire de changer l'adresse : la navigation continue sans elle
 function setAddress(h, how) { try { history[how](null, '', h); } catch (e) { /* sans adresse */ } }
 let VIEW = null, lastList = 'accueil';
@@ -14,6 +14,7 @@ function go(view, arg, opts = {}) {
     VIEW = view; document.body.dataset.view = view;
     const tab = view === 'fiche' ? lastList : view;
     $$('.nav [data-go], .dock [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    $('#plus').toggleAttribute('data-on', ['carte', 'documents', 'partager'].includes(tab)); if ($('#plus').hasAttribute('data-on')) $('#plus').setAttribute('aria-current', 'true'); else $('#plus').removeAttribute('aria-current');
     if (ENTER[view]) ENTER[view](arg);
     if (!opts.keepScroll) scrollTo(0, 0);
     moveLens(from !== null);
@@ -27,6 +28,13 @@ document.addEventListener('click', e => {
   const p = e.target.closest('[data-person]'); if (p) go('fiche', p.dataset.person);
 });
 const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label, { type: 'button' }); if (fn) b.addEventListener('click', fn); return b; };
+
+// Téléphone : les autres pages, dans une feuille qui monte du bas
+$('#plus').addEventListener('click', () => {
+  const d = el('dialog', 'sheet glass'), l = el('div', 'sheet-l');
+  [['carte', 'La carte du monde', 'Les lieux où la famille a vécu'], ['documents', 'Les documents', 'Photos, cartes postales, actes anciens'], ['arbre', 'La tapisserie', 'Toute la famille en une image', 'tapisserie'], ['arbre', 'Les lignées', 'Chaque branche en quelques lignes', 'lignees'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction']].forEach(([g, t, s, a]) => { const b = el('button', null, null, { type: 'button' }); b.append(el('b', null, t), el('small', null, s)); b.addEventListener('click', () => { d.close(); go(g, a); }); l.append(b); });
+  d.append(l, btn('Fermer', 'quiet', () => d.close())); d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+});
 
 // Taille du texte : trois réglages, gardés sur l'appareil
 const SIZES = ['', 'grand', 'tresgrand'];
@@ -109,13 +117,13 @@ ENTER.accueil = () => {
     const fig = el('button', 'home-ph', null, { type: 'button', 'aria-label': 'Agrandir la photo' }), im = el('img', null, null, { alt: hero.cap });
     im.src = hero.th; fullSrc(hero).then(u => { im.src = u; });
     fig.append(im, el('span', null, hero.cap)); fig.addEventListener('click', () => openBox(hero.id)); w.append(fig);
-  }
+  } else { const fig = illuFigure('lenain', 'home-ph'); if (fig) w.append(fig); } // sans photo publiable, un tableau d'époque
   const doors = el('div', 'doors');
-  [['arbre', 'Remonter l’arbre', 'De parent en parent, une génération à la fois.', 'nantes'], ['epoques', 'Traverser les époques', 'Pousse une porte et découvre comment ils vivaient.', 'moissonneurs'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction à proposer.', 'greuze']].forEach(([g, t, s, k]) => {
-    const b = el('button', 'door', null, { type: 'button', 'data-go': g }), im = el('img', null, null, { alt: '' }); illuSrc(k, im);
+  [['arbre', 'Remonter l’arbre', 'De parent en parent, une génération à la fois.', 'nantes'], ['epoques', 'Traverser les époques', 'Pousse une porte et découvre comment ils vivaient.', 'moissonneurs'], ['arbre', 'La tapisserie', 'Toute la famille en une seule image.', '', 'tapisserie'], ['carte', 'La carte du monde', 'Les lieux où nous avons vécu, de Machecoul à Mayotte.', 'conde'], ['documents', 'Les documents', 'Photos, cartes postales et actes anciens à lire.', 'condeplan'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction à proposer.', 'greuze']].forEach(([g, t, s, k, arg]) => {
+    const b = el('button', 'door', null, { type: 'button', 'data-go': g }), im = el('img', null, null, { alt: '' }); if (arg) { b.dataset.arg = arg; im.src = TAP.fleurs(); } else illuSrc(k, im);
     const tx = el('span'); tx.append(el('b', null, t), el('small', null, s)); b.append(im, tx); doors.append(b);
   });
-  w.append(doors);
+  w.append(doors, jourBox());
   // Une histoire vraie, tirée d'un acte : elle change à chaque visite
   const pool = IDS.filter(id => P[id].anec.length && BRANCH.of[id] != null && P[id].anec[0].length < 330);
   if (pool.length) {
@@ -225,7 +233,7 @@ const sec = (title, ...nodes) => { const s = el('section', 'fsec'); s.append(el(
 const paras = (arr, cls) => { const d = el('div', cls || 'txt'); arr.forEach(t => d.append(el('p', null, t))); return d; };
 function docThumbs(id) {
   const g = el('div', 'docs');
-  mediaOf(id).sort((a, b) => (a.kind === 'photo' ? 0 : 1) - (b.kind === 'photo' ? 0 : 1)).forEach(m => { const b = el('button', null, null, { type: 'button' }), im = el('img', null, null, { alt: '', loading: 'lazy' }); im.src = m.th; b.append(im, el('span', null, m.cap)); b.addEventListener('click', () => openBox(m.id)); g.append(b); });
+  DOCG.filter(g => g.who.includes(id)).sort((a, b) => (a.kind === 'photo' ? 0 : 1) - (b.kind === 'photo' ? 0 : 1) || (a.year || 0) - (b.year || 0)).forEach(m => { g.append(docCard(m)); });
   return g;
 }
 ENTER.fiche = id => {
@@ -235,9 +243,10 @@ ENTER.fiche = id => {
   const ht = el('div'), rel = relPhrase(id); if (rel) ht.append(el('p', 'frel', rel));
   ht.append(el('h1', null, fullName(p)), el('p', 'lead', lifeSentence(p, true) || 'On ne connaît encore que son nom.'));
   const ci = confInfo(p), cf = el('p', 'conf ' + ci.cls); cf.append(el('b', null, ci.label), ' ' + ci.title); ht.append(cf);
-  const act = el('div', 'acts'); act.append(btn('Voir dans l’arbre', 'main', () => { STEP.start(id); go('arbre'); }));
+  const act = el('div', 'acts'); act.append(btn('Voir dans l’arbre', 'main', () => { STEP.start(id); go('arbre', 'pas'); })); if (agesDe(id).length) act.append(btn('Imagine-toi à sa place', '', () => openVie({ id })));
   const story = () => [fullName(p), rel, lifeSentence(p, true), ...p.anec, ...p.fame, ...p.job, ...p.ctx.map(i => D.ctx[i])].filter(Boolean).join('. ').replace(/\.\./g, '.');
   const tb = talkButton(story); if (tb) act.append(tb);
+  { const c = [p.birth, p.death].find(x => x && x.ll && x.c); if (c) act.append(btn('Voir sur la carte', 'quiet', () => go('carte', encodeURIComponent(c.c)))); }
   act.append(btn('Ajouter un souvenir', 'quiet', () => { SHARE.who = id; go('partager'); })); ht.append(act); head.append(ht); w.append(head);
   const cols = el('div', 'fcols'), a = el('div'), b = el('div');
   if (p.fame.length) a.append(sec('Une personnalité connue', paras(p.fame)));
@@ -257,6 +266,7 @@ ENTER.fiche = id => {
   if (p.ctx.length || eraIdx(id) >= 0) {
     const s = sec('À son époque'), e = eraIdx(id), pi = placeIllu(p); if (pi) s.append(illuFigure(pi));
     p.ctx.forEach((i, n) => { const t = D.ctx[i], k = t.search(/[.!?] /), titled = k > 0 && k < 90, d = el('details', 'ctx'); d.open = n === 0; d.append(el('summary', null, titled ? t.slice(0, k) : 'Repère'), el('p', null, titled ? t.slice(k + 2) : t)); s.append(d); });
+    if (e >= 0) { const d = el('details', 'ctx'), T = EPOQUE[ERAS[e].k], tx = el('div', 'txt'); THEMES.forEach((t, k) => { const q = el('p'); q.append(el('b', null, t + '. '), T.vie[k]); tx.append(q); }); d.append(el('summary', null, 'La vie de tous les jours, ' + ERAS[e].d), tx); if (!AILLEURS.some(([r]) => r.test((p.birth || {}).place || ''))) s.append(d); }
     if (e >= 0) s.append(btn('Entrer dans cette époque : ' + ERAS[e].n, 'link', () => go('epoques', ERAS[e].k))); a.append(s);
   }
   if (p.src.length) {
@@ -265,22 +275,6 @@ ENTER.fiche = id => {
   }
   v.append(w);
 };
-
-// ===================== Images en grand =====================
-let bz = 1, boxM = null, boxBack = null;
-function openBox(mid) {
-  const m = M[mid]; if (!m) return; boxM = m; bz = 1; boxBack = document.activeElement; const im = $('#boxImg'); im.src = m.th; im.alt = m.cap; fullSrc(m).then(u => { if (boxM === m) im.src = u; }); boxZoom();
-  const s = $('#boxSide'), doc = m.doc && D.docs[m.doc]; s.textContent = ''; s.append(el('p', 'bcap', m.cap));
-  if (doc) { const d = el('details'); d.open = innerWidth > 1000; d.append(el('summary', null, 'Lire le texte du document'), el('div', 'tr', doc.tr)); s.append(d); }
-  $('#box').hidden = false; $('#boxClose').focus();
-}
-function boxZoom() { const st = $('#boxScroll'), k = Math.min((st.clientWidth || innerWidth) / boxM.w, (st.clientHeight || innerHeight * .7) / boxM.h, 1.6); $('#boxImg').style.width = Math.round(boxM.w * k * bz) + 'px'; }
-$('#boxIn').addEventListener('click', () => { bz = Math.min(6, bz * 1.5); boxZoom(); });
-$('#boxOut').addEventListener('click', () => { bz = Math.max(1, bz / 1.5); boxZoom(); });
-function closeBox() { $('#box').hidden = true; if (boxBack) boxBack.focus(); }
-$('#boxClose').addEventListener('click', closeBox);
-$('#box').addEventListener('click', e => { if (e.target.id === 'boxScroll') closeBox(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#box').hidden) closeBox(); });
 
 // ===================== Partager =====================
 const SHARE = { who: null, kind: 'histoire' };

@@ -260,7 +260,8 @@ def fam_view(fam):
 def obje_view(o):
     f = o.first("FILE")
     return {"id": o.xref, "file": f.val if f else "", "kind": (f.get("FORM", "TYPE") if f else "") or "document",
-            "cap": (f.get("TITL") if f else "") or o.get("TITL"), "accueil": o.get("_ACCUEIL") == "Y"}
+            "cap": (f.get("TITL") if f else "") or o.get("TITL"), "accueil": o.get("_ACCUEIL") == "Y",
+            "attente": o.get("_ATTENTE") == "Y", "lieu": o.get("_LIEU")}  # _ATTENTE : autorisation de diffusion pas encore reçue
 
 
 def source_view(s):
