@@ -2,7 +2,7 @@
 import json, os, sys
 from PIL import Image
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nouveau", "pieces"); os.makedirs(D, exist_ok=True); out = {}
-for k in "rois lumieres revolution restauration empire2 republique guerres moderne".split():
+for k in "rois lumieres revolution restauration empire2 republique guerres moderne internet".split():
     f = os.path.join(sys.argv[1], k + ".png")
     Image.open(f).convert("RGB").save(os.path.join(D, k + ".webp"), quality=80, method=6); out[k] = {"cadre": json.load(open(f + ".json"))["cadre"]}
 im = Image.open(os.path.join(sys.argv[1], "rois.png")).convert("RGB")  # fond de la page du mot de passe

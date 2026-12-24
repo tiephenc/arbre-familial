@@ -3,7 +3,7 @@ const CARTE = (() => {
   const merc = (la, lo) => [lo / 360, Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI)];
   const KIND = { n: 'Naissance', m: 'Mariage', d: 'Décès' };
   const VUES = [['Le monde', -28, -52, 58, 62], ['La France', 42.4, -4.6, 51.1, 7.8], ['Nantes et le pays de Retz', 46.8, -2.25, 47.55, -1.2], ['Redon et Carentoir', 47.55, -2.4, 47.95, -1.7], ['L’Oise', 49.12, 2.05, 49.62, 2.75], ['Condé et le Nord', 50.15, 3.1, 50.62, 4.0], ['Paris', 48.72, 2.1, 49.0, 2.75], ['L’Angleterre', 50.6, -2.8, 53.4, .7], ['Tlemcen', 34.2, -2.6, 36.2, .9], ['Mayotte', -13.2, 43.8, -11.9, 45.7]];
-  let paths = null, places = null, cv, cx, W = 0, H = 0, dpr = 1, V = { x: 0, y: .1, s: 900 }, era = '', sel = null, spots = [], year = null, raf = 0, fly = 0, routes = [], panel, info;
+  let paths = null, places = null, cv, cx, W = 0, H = 0, dpr = 1, V = { x: 0, y: .1, s: 900 }, era = '', sel = null, spots = [], vues = [], VI = null, year = null, raf = 0, fly = 0, routes = [], panel, info;
   function prepare() {
     if (places) return; const by = {}; places = [];
     const add = (e, k, who) => { if (!e || !e.ll) return; const c = e.c || place1(e.place), key = c + '|' + e.ll.map(v => v.toFixed(1)); let p = by[key]; if (!p) { p = by[key] = { n: c, ll: e.ll, xy: merc(...e.ll), ev: [], doc: [] }; places.push(p); } p.ev.push({ k, y: e.y || (EST[who[0]] || null), sure: !!e.y, who, pl: e.place }); };
@@ -36,6 +36,14 @@ const CARTE = (() => {
     spots = []; L.forEach(o => { const g = spots.find(g => Math.hypot(g.x - o.x, g.y - o.y) < g.r + 15); if (g) { g.all.push(o.p); g.n += o.n; g.r = rad(g.n); } else spots.push({ x: o.x, y: o.y, n: o.n, r: rad(o.n), p: o.p, all: [o.p] }); });
     const boxes = []; spots.forEach(g => boxes.push([g.x - g.r, g.y - g.r, 2 * g.r, 2 * g.r]));
     spots.forEach(g => { const on = sel && g.all.includes(sel); c.fillStyle = on ? '#8a3f05' : '#0b574f'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(g.x, g.y, g.r, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = `700 ${g.n > 99 ? 15 : 16}px Atkinson, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(g.n, g.x, g.y + 1); });
+    // une image du village au-dessus de son rond
+    vues = []; if (!VI) VI = villagesEnImages().filter(m => m.ll).map(m => ({ m, xy: merc(...m.ll) })); if (s > 1800 && year == null) VI.forEach(v => {
+      const x = sx(v.xy), y = sy(v.xy); if (x < -80 || x > W + 80 || y < -40 || y > H + 80) return; const g = spots.filter(g => Math.hypot(g.x - x, g.y - y) < g.r + 30).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], px = g ? g.x : x, py = g ? g.y : y, R = g ? g.r : 0, ok = (a, b, w, h) => a > 8 && b > 8 && a + w < W - 8 && b + h < H - 8 && !(a + w > W - 90 && b < 190) && !boxes.some(o => a - 7 < o[0] + o[2] && a + w + 7 > o[0] && b - 7 < o[1] + o[3] && b + h + 7 > o[1]);
+      if (g && (g.img = (g.img || 0) + 1) > 3) return;
+      let q = null; for (const k of SMALL() ? [76, 58] : [116, 84]) { const w = v.m.w > v.m.h ? k : k * .66, h = w * v.m.h / v.m.w; for (const d of [12, 44, 84]) { for (const a of [-90, -60, -120, -30, -150, 0, 180, 60, 120, 90]) { const u = Math.cos(a * Math.PI / 180), z = Math.sin(a * Math.PI / 180), A = px + u * (R + d + w / 2) - w / 2, B = py + z * (R + d + h / 2) - h / 2; if (ok(A, B, w, h)) { q = [A, B, w, h]; break; } } if (q) break; } if (q) break; } if (!q) return; const [, , w, h] = q;
+      if (!v.im) { v.im = new Image(); v.im.onload = redraw; ouvrir(v.m.th).then(u => { v.im.src = u; }, () => {}); } if (!v.im.complete || !v.im.naturalWidth) return;
+      boxes.push([q[0], q[1], w, h]); vues.push({ x: q[0], y: q[1], w, h, m: v.m }); c.strokeStyle = 'rgba(18,38,31,.55)'; c.lineWidth = 1.5; c.beginPath(); { const mx = q[0] + w / 2, my = q[1] + h / 2, d = Math.hypot(mx - px, my - py) || 1; c.moveTo(px + (mx - px) / d * R, py + (my - py) / d * R); c.lineTo(mx, my); } c.stroke(); c.save(); c.shadowColor = 'rgba(18,38,31,.45)'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.fillStyle = '#fff'; c.fillRect(q[0] - 5, q[1] - 5, w + 10, h + 10); c.restore(); c.drawImage(v.im, q[0], q[1], w, h);
+    });
     c.font = '650 17px Atkinson, sans-serif'; c.textAlign = 'left'; c.lineJoin = 'round';
     spots.forEach(g => { const t = nomGroupe(g), w = c.measureText(t).width; for (const b of [[g.x + g.r + 6, g.y - 11], [g.x - g.r - 6 - w, g.y - 11], [g.x - w / 2, g.y + g.r + 4], [g.x - w / 2, g.y - g.r - 26]]) { const q = [b[0], b[1], w, 22]; if (q[0] < 4 || q[0] + w > W - 4 || boxes.some(o => q[0] < o[0] + o[2] && q[0] + q[2] > o[0] && q[1] < o[1] + o[3] && q[1] + q[3] > o[1])) continue; boxes.push(q); c.lineWidth = 5; c.strokeStyle = 'rgba(250,248,240,.95)'; c.strokeText(t, q[0], q[1] + 12); c.fillStyle = '#12261f'; c.fillText(t, q[0], q[1] + 12); break; } });
   }
@@ -63,6 +71,7 @@ const CARTE = (() => {
     const m = btn('Voir la suite', '', more); more(); panel.append(l, m); panel.scrollTop = 0; redraw();
   }
   function pick(x, y) {
+    const i = vues.find(q => x > q.x - 5 && x < q.x + q.w + 5 && y > q.y - 5 && y < q.y + q.h + 5); if (i) return openBox(i.m.id);
     const g = spots.filter(g => Math.hypot(g.x - x, g.y - y) < g.r + 8).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (!g) return show(null);
     const ls = g.all.map(p => p.ll), b = [Math.min(...ls.map(l => l[0])), Math.min(...ls.map(l => l[1])), Math.max(...ls.map(l => l[0])), Math.max(...ls.map(l => l[1]))];
     if (g.all.length > 1 && Math.max(b[2] - b[0], b[3] - b[1]) > .02) { const p = Math.max(.03, (b[2] - b[0]) * .25, (b[3] - b[1]) * .25), t = fit([b[0] - p, b[1] - p, b[2] + p, b[3] + p]); if (t.s > V.s * 1.25) { show(null); flyTo(t); return; } }
@@ -80,13 +89,14 @@ const CARTE = (() => {
   function size() { const r = cv.parentNode.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
   function enter(vers) {
     prepare(); const v = $('#v-carte'); v.textContent = ''; sel = null; year = null;
-    const w = el('div', 'wrap mapwrap'), nb = places.length; w.append(el('h1', null, 'La carte de la famille'), el('p', 'lead', `${nb} lieux où quelqu’un de la famille est né, s’est marié ou est mort. Touche un rond pour voir qui y a vécu.`));
+    const w = el('div', 'wrap mapwrap'), nb = places.length; w.append(el('h1', null, 'La carte de la famille'), el('p', 'lead', `${nb} lieux où quelqu’un de la famille est né, s’est marié ou est mort. Touche un rond pour voir qui y a vécu, ou une image pour l’agrandir.`));
     const bar = el('div', 'mapbar'), go = el('select', null, null, { 'aria-label': 'Aller vers' }); go.append(new Option('Aller vers…', '')); VUES.forEach((x, i) => go.append(new Option(x[0], i))); go.addEventListener('change', () => { if (go.value !== '') { show(null); flyTo(fit(VUES[go.value].slice(1))); go.value = ''; } });
     const es = el('select', 'mapera', null, { 'aria-label': 'Époque' }); es.append(new Option('Toutes les époques', '')); ERAS.forEach((e, i) => es.append(new Option(e.n + ', ' + e.d, i))); es.value = era; es.addEventListener('change', () => { era = es.value; show(null); });
     const pl = btn('Voir la famille voyager', 'main', () => play(pl)); bar.append(go, es, pl); w.append(bar);
     const box = el('div', 'map'); cv = el('canvas', null, null, { tabindex: '0', role: 'img', 'aria-label': 'Carte des lieux de la famille. La liste des lieux est donnée plus bas.' }); cx = cv.getContext('2d'); info = el('div', 'mapyear', null, { 'aria-live': 'off' });
     const z = el('div', 'mapz glass'); z.append(btn('+', '', () => flyTo({ ...V, s: V.s * 2 }, 350)), btn('−', '', () => flyTo({ ...V, s: Math.max(300, V.s / 2) }, 350))); z.firstChild.setAttribute('aria-label', 'Agrandir'); z.lastChild.setAttribute('aria-label', 'Réduire');
     panel = el('aside', 'mapp'); panel.hidden = true; box.append(cv, info, z, panel); w.append(box);
+    const im = villagesEnImages(); if (im.length) { w.append(el('h2', 'vieh', 'Nos villages en images')); const g = el('div', 'docs big'); im.forEach(m => g.append(imageCard(m))); w.append(g); }
     const d = el('details', 'ctx maplist'); d.append(el('summary', null, 'La liste de tous les lieux')); const ul = el('div', 'jobs'); places.slice().sort((a, b) => b.ev.length - a.ev.length).forEach(p => ul.append(btn(p.n + ' (' + p.ev.length + ')', 'tag', () => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); flyTo({ x: p.xy[0], y: p.xy[1], s: 300000 }).then(() => show(p)); }))); d.append(ul); w.append(d); v.append(w);
     const start = () => { size(); if (!W) return; V = fit(VUES[0].slice(1)); draw(); if (!REDUCED) vers || setTimeout(() => VIEW === 'carte' && !sel && flyTo(fit(VUES[1].slice(1)), 1800), 900); else { V = fit(VUES[1].slice(1)); draw(); } };
     requestAnimationFrame(start); new ResizeObserver(() => { if (box.isConnected && W) { size(); draw(); } }).observe(box);

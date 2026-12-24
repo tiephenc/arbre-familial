@@ -49,18 +49,40 @@ const TAP = (() => {
     // les noms de famille, lisibles de loin
     N.forEach(n => { const l = LK.find(l => l.b === n && !l.side && !l.dash), nm = (P[n.id].last || '').replace(/\s*\(.*/, ''); if (nm && /^\p{L}/u.test(nm) && (!l || norm(P[l.a.id].last) !== norm(P[n.id].last))) { let c = 0, x = n, top = n; while (x) { c++; top = x; x = N.find(q => q.id === parentsOf(x.id)[0]); } NAMES.push({ n, t: nm, w: n.n + c * 3 + (n.g < 2 ? 900 : 0) }); } }); NAMES.sort((a, b) => b.w - a.w);
     LK.forEach(l => { l.w = l.side || l.dash ? 6 : 5 + Math.sqrt(l.b.n) * 2.6; });
-    const xs = N.map(n => n.x), g = Math.max(...N.map(n => n.g)); const x0 = Math.min(...xs) - 560, x1 = Math.max(...xs) + 560; BOX = [x0 - (x1 - x0) * .17, ROWY[g] - 620, x1, 760]; // à gauche, la place des étiquettes de générations
+    const xs = N.map(n => n.x), g = Math.max(...N.map(n => n.g)); const x0 = Math.min(...xs) - 560, x1 = Math.max(...xs) + 560; BOX = [x0 - (x1 - x0) * .17, ROWY[g] - 620, x1, 760]; decor(); // à gauche, la place des étiquettes de générations
   }
   // ---------- dessin ----------
   let cv, cx, W = 0, H = 0, dpr = 1, V = { x: 0, y: 0, s: .05 }, raf = 0, fly = 0, sel = null, line = null, grow = 1, info, tile = null, IM = {};
   const X = x => (x - V.x) * V.s + W / 2, Y = y => (y - V.y) * V.s + H / 2;
-  // semis de fleurs « mille-fleurs », comme sur les tapisseries du 15e siècle
-  function flowers() {
-    const n = 640, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), r = rnd(77), pts = []; x.fillStyle = '#17362f'; x.fillRect(0, 0, n, n);
-    const one = (px, py, k, a, kind, col) => { x.save(); x.translate(px, py); x.rotate(a); x.scale(k, k); x.strokeStyle = '#3f7358'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 34); x.quadraticCurveTo(5, 16, 0, 0); x.stroke(); x.fillStyle = '#386a50'; [[-1, 20], [1, 26]].forEach(([s, y]) => { x.beginPath(); x.ellipse(s * 10, y, 10, 4, s * -.6, 0, 7); x.fill(); }); x.fillStyle = col; if (kind) { for (let i = 0; i < 5; i++) { x.beginPath(); x.ellipse(Math.cos(i * 1.257) * 7, Math.sin(i * 1.257) * 7, 6.4, 5, i * 1.257, 0, 7); x.fill(); } x.fillStyle = '#e8c56a'; x.beginPath(); x.arc(0, 0, 3.6, 0, 7); x.fill(); } else { x.beginPath(); x.moveTo(-8, -10); x.quadraticCurveTo(-9, 6, 0, 6); x.quadraticCurveTo(9, 6, 8, -10); x.lineTo(4, -3); x.lineTo(0, -12); x.lineTo(-4, -3); x.fill(); } x.restore(); };
-    for (let t = 0; t < 900 && pts.length < 46; t++) { const p = [r() * n, r() * n]; if (pts.some(q => Math.hypot(Math.min(Math.abs(p[0] - q[0]), n - Math.abs(p[0] - q[0])), Math.min(Math.abs(p[1] - q[1]), n - Math.abs(p[1] - q[1]))) < 78)) continue; pts.push(p); const k = .8 + r() * .5, a = (r() - .5) * .9, kind = r() > .35, col = ['#a8545a', '#c9b48a', '#6f8fae', '#b98046', '#9c6f94'][pts.length % 5]; [-n, 0, n].forEach(dx => [-n, 0, n].forEach(dy => one(p[0] + dx, p[1] + dy, k, a, kind, col))); }
-    return c;
+  // ---------- décor brodé : scène au pied de l'arbre, blasons en haut, arbres et bêtes dans les vides ----------
+  let pat = null, SCN = [], ARM = [], GND = 0, BB = 900, TITRE = null;
+  function decor() {
+    const wide = BOX[2] - BOX[0], cx0 = (BOX[0] + BOX[2]) / 2, u = clamp(wide / 40000, .5, 1.3), top = BOX[1]; BB = 1000 * u; SCN = []; ARM = [];
+    // en haut : le nom et les blasons des familles, rangés dans l'ordre des branches de l'arbre
+    const list = BRANCH.gp.map((g, i) => g && by[g] ? { i, id: g, x: by[g].x, y: by[g].y, t: branchName(i) } : null).filter(Boolean).concat(T.map((t, i) => ({ i: 4 + i % 2, id: t.id, x: t.x, y: t.y, t: t.t.replace('La famille de ', 'Famille de ') }))).sort((a, b) => a.x - b.x);
+    const h = 3000 * u, step = wide / (list.length + .6); list.forEach((a, k) => ARM.push({ ...a, bx: BOX[0] + step * (k + .8), by: top - 1900 * u, h })); BOX[1] = top - 6600 * u; TITRE = { x: cx0, y: BOX[1] + 1450 * u, f: 1150 * u };
+    // au pied : une prairie et la vie de nos ancêtres
+    GND = BOX[3] + 2500 * u; BOX[3] = GND + 1300 * u; const L = ['chene', 'chateau', '!cerf', 'vigne', 'laboureur', '!chien', 'gerbe', 'oranger', '-lapin', '', 'dame', '!licorne', 'oranger', 'clocher', '-chien', 'roue', 'chene', '!renard', 'barque', 'oranger'];
+    const dx = wide / (L.length + .4); L.forEach((k, i) => { if (!k || Math.abs(BOX[0] + dx * (i + .7) - by[D.root].x) < 1500 * u) return; const a = /^[!-]/.test(k), n = k.replace(/^[!-]/, ''), H0 = (a ? { cerf: 1900, licorne: 2000, chien: 1250, lapin: 950, renard: 1100 }[n] : { chene: 3300, oranger: 2900, chateau: 3300, clocher: 3200, dame: 2600, laboureur: 2600, gerbe: 2000, vigne: 2500, roue: 1900, barque: 2500 }[n]) * u; SCN.push({ k: n, a, f: k[0] === '-' ? -1 : 1, x: BOX[0] + dx * (i + .7), y: GND + ((i * 7) % 5) * 90 * u, h: H0 }); });
+    // dans les vides de la tenture : jamais sur une personne ni sur une branche
+    const Q = 260, occ = new Set(), mark = (x, y, w, h) => { for (let a = Math.floor((x - w) / Q); a <= Math.floor((x + w) / Q); a++) for (let b = Math.floor((y - h) / Q); b <= Math.floor((y + h) / Q); b++) occ.add(a + ',' + b); }, free = (x, y, w, h) => { for (let a = Math.floor((x - w) / Q); a <= Math.floor((x + w) / Q); a++) for (let b = Math.floor((y - h) / Q); b <= Math.floor((y + h) / Q); b++) if (occ.has(a + ',' + b)) return false; return true; };
+    N.forEach(n => mark(n.x, n.y, CW * n.s * .6, CH * n.s * .7)); LV.forEach(l => mark(l.x, l.y, l.z * .6, l.z * .6)); T.forEach(q => mark(q.x, q.y, 700, 160));
+    LK.forEach(l => { const { a, b } = l, m = lerp(a.y, b.y, .62); for (let i = 0; i <= 24; i++) { const k = i / 24, j = 1 - k; mark(j * j * j * a.x + 3 * j * j * k * a.x + 3 * j * k * k * b.x + k * k * k * b.x, l.side ? lerp(a.y, b.y, k) + (l.dash ? 250 * 4 * k * j : 0) : j * j * j * a.y + 3 * j * j * k * m + 3 * j * k * k * m + k * k * k * b.y, 60, 60); } });
+    const R = rnd(23), kinds = [['oranger', 0], ['cerf', 1], ['chene', 0], ['oiseau', 1], ['licorne', 1], ['vigne', 0], ['lapin', 1], ['renard', 1], ['gerbe', 0], ['oiseau', 1], ['chien', 1]]; let c = 0;
+    [2600, 1900, 1300, 850].forEach((H1, pass) => { for (let i = 0; i < 700 && c < 90; i++) { const [k, a] = kinds[c % kinds.length], H = H1 * u * (a ? .62 : 1), W1 = H * (a ? 1.22 : .77), x = lerp(BOX[0] + W1, BOX[2] - W1, R()), y = lerp(top + 1500 * u, 300, R()); if (!free(x, y - H / 2, W1 * .62, H * .62)) continue; mark(x, y - H / 2, W1 * (.9 + pass * .2), H * .8); SCN.push({ k, a, f: R() > .5 ? 1 : -1, x, y, h: H }); c++; } });
   }
+  function scene(s) {
+    const c = cx, [x0, , x1] = BOX, u = BB / 1000;
+    // prairie
+    c.fillStyle = '#2f5a45'; c.beginPath(); c.moveTo(X(x0), Y(GND - 500 * u)); for (let i = 0; i <= 40; i++) c.lineTo(X(lerp(x0, x1, i / 40)), Y(GND - 420 * u + Math.sin(i * .9) * 130 * u)); c.lineTo(X(x1), Y(BOX[3])); c.lineTo(X(x0), Y(BOX[3])); c.fill(); if (pat) { c.save(); c.clip(); c.globalAlpha = .55; c.fillStyle = pat; c.fill(); c.restore(); }
+    c.strokeStyle = '#86a47a'; c.lineWidth = Math.max(1.2, 40 * s); c.beginPath(); for (let i = 0; i <= 40; i++) { const x = X(lerp(x0, x1, i / 40)), y = Y(GND - 420 * u + Math.sin(i * .9) * 130 * u); i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    // le tronc, enraciné sous la première personne
+    const r = by[D.root], tx = X(r.x), ty = Y(r.y), gy = Y(GND + 250 * u), tw = Math.max(3, 230 * s); c.fillStyle = '#6d4a30'; c.beginPath(); c.moveTo(tx - tw * .5, ty); c.quadraticCurveTo(tx - tw * .5, gy - tw * 2, tx - tw * 2.6, gy); c.quadraticCurveTo(tx - tw, gy - tw * .4, tx, gy + tw * .3); c.quadraticCurveTo(tx + tw, gy - tw * .4, tx + tw * 2.6, gy); c.quadraticCurveTo(tx + tw * .5, gy - tw * 2, tx + tw * .5, ty); c.fill(); c.strokeStyle = '#a87f35'; c.lineWidth = Math.max(1, 26 * s); c.stroke();
+    SCN.forEach(q => { const h = q.h * s, w = h * (q.a ? 210 / 172 : 200 / 260), x = X(q.x), y = Y(q.y); if (h < 5 || x + w < 0 || x - w > W || y < 0 || y - h > H) return; const im = q.a ? BROD.bete(q.k) : BROD.decor(q.k); c.save(); c.translate(x, y); c.scale(q.f, 1); c.globalAlpha = q.y >= GND ? 1 : .82; c.drawImage(im, -w / 2, -h * .97, w, h); c.restore(); });
+    ARM.forEach(q => { const h = q.h * s, w = h / 1.1, x = X(q.bx), y = Y(q.by); if (x + w < 0 || x - w > W || y + h < 0 || y - h > H) return; c.drawImage(BROD.blason(q.i), x - w / 2, y - h * .72, w, h); const f = clamp(q.h * .17 * s, 11, 90); if (h > 34) BROD.ruban(c, q.t, x, y + h * .28 + f * 1.1, f, step() * s * .9); });
+    if (TITRE.f * s > 7) { const y = Y(TITRE.y); if (y > -200 && y < H + 200) BROD.ruban(c, 'Notre famille', X(TITRE.x), y, clamp(TITRE.f * s, 15, 160)); }
+  }
+  const step = () => ARM.length > 1 ? ARM[1].bx - ARM[0].bx : 9e3;
   function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
   function txt(t, x, y, w, f, wt = 600) { cx.font = `${wt} ${f}px Atkinson, sans-serif`; const m = cx.measureText(t).width; if (m > w) { cx.font = `${wt} ${Math.max(11, f * w / m)}px Atkinson, sans-serif`; if (f * w / m < 11) { while (t.length > 3 && cx.measureText(t + '…').width > w) t = t.slice(0, -1); t += '…'; } } cx.fillText(t, x, y); }
   function face(id, x, y, r, c) {
@@ -70,18 +92,20 @@ const TAP = (() => {
   }
   function draw() {
     raf = 0; if (!W || !N) return; const c = cx, s = V.s; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!tile) tile = flowers(); const pat = c.createPattern(tile, 'repeat'), k0 = Math.pow(2, Math.round(Math.log2(.62 / s))) * s; pat.setTransform(new DOMMatrix([k0, 0, 0, k0, X(0), Y(0)])); c.fillStyle = pat; c.fillRect(0, 0, W, H);
-    // bordure tissée
-    const b = 260, [x0, y0, x1, y1] = BOX, band = (x, y, w, h) => { c.fillStyle = '#5e2327'; c.fillRect(X(x), Y(y), w * s, h * s); c.strokeStyle = '#d9b660'; c.lineWidth = Math.max(1.5, 14 * s); c.strokeRect(X(x) + 10 * s, Y(y) + 10 * s, (w - 20) * s, (h - 20) * s); };
+    if (!tile) tile = BROD.fond(); pat = c.createPattern(tile, 'repeat'); const k0 = Math.pow(2, Math.round(Math.log2(.46 / s))) * s; pat.setTransform(new DOMMatrix([k0, 0, 0, k0, X(0), Y(0)])); c.fillStyle = pat; c.fillRect(0, 0, W, H); if (s < .1) { c.fillStyle = `rgba(16,40,34,${clamp(.42 - s * 4, 0, .3)})`; c.fillRect(0, 0, W, H); }
+    // bordure tissée : rinceaux, fruits et oiseaux
+    const b = BB, [x0, y0, x1, y1] = BOX; scene(s);
     c.fillStyle = '#0c1d19'; c.fillRect(0, 0, W, Math.max(0, Y(y0 - b))); c.fillRect(0, Y(y1 + b), W, H); c.fillRect(0, 0, Math.max(0, X(x0 - b)), H); c.fillRect(X(x1 + b), 0, W, H);
-    band(x0 - b, y0 - b, x1 - x0 + 2 * b, b); band(x0 - b, y1, x1 - x0 + 2 * b, b); band(x0 - b, y0, b, y1 - y0); band(x1, y0, b, y1 - y0);
-    if (s > .035) { const loz = (px, py, i) => { const u = X(px), v = Y(py); if (u < -40 || v < -40 || u > W + 40 || v > H + 40) return; const r = 62 * s; c.fillStyle = ['#d9b660', '#8fb7a6', '#e7d9b8'][i % 3]; c.beginPath(); c.moveTo(u, v - r); c.lineTo(u + r, v); c.lineTo(u, v + r); c.lineTo(u - r, v); c.fill(); c.fillStyle = '#5e2327'; c.beginPath(); c.arc(u, v, r * .34, 0, 7); c.fill(); }; const nx = Math.round((x1 - x0) / 230), ny = Math.round((y1 - y0) / 230); for (let i = 0; i <= nx; i++) { const u = x0 + (x1 - x0) * i / nx; loz(u, y0 - b / 2, i); loz(u, y1 + b / 2, i); } for (let i = 1; i < ny; i++) { const v = y0 + (y1 - y0) * i / ny; loz(x0 - b / 2, v, i); loz(x1 + b / 2, v, i); } }
+    { const im = BROD.bordure(), B = b * s, side = (px, py, len, rot) => { const n = Math.max(1, Math.round(len / (4 * b))), l = len / n * s; c.save(); c.translate(X(px), Y(py)); c.rotate(rot); for (let i = 0; i < n; i++) { const a = rot ? Y(py) + (rot > 0 ? 1 : -1) * i * l : X(px) + i * l, z = rot ? H : W; if (Math.max(a, a + (rot < 0 ? -l : l)) < 0 || Math.min(a, a + (rot < 0 ? -l : l)) > z) continue; c.drawImage(im, i * l, 0, l + .7, B); } c.restore(); };
+      side(x0, y0 - b, x1 - x0, 0); side(x0, y1, x1 - x0, 0); side(x0, y0, y1 - y0, Math.PI / 2); side(x1, y1, y1 - y0, -Math.PI / 2); [[x0 - b, y0 - b], [x1, y0 - b], [x0 - b, y1], [x1, y1]].forEach(([u, v]) => c.drawImage(BROD.coin(), X(u), Y(v), B, B)); }
     const gmax = grow * 18, vis = (x, y, m) => X(x) > -m && X(x) < W + m && Y(y) > -m && Y(y) < H + m;
     // branches
     c.lineCap = 'round'; LK.forEach(l => {
       const { a, b: q } = l, e = clamp(gmax - q.g + 1, 0, 1); if (!e) return; const ax = X(a.x), ay = Y(a.y), bx = X(q.x), by_ = Y(q.y); if (Math.max(ax, bx) < -20 || Math.min(ax, bx) > W + 20 || Math.min(ay, by_) > H + 20 || Math.max(ay, by_) < -20) return;
-      const on = line && line.has(a.id) && line.has(q.id) && !l.side; c.globalAlpha = line && !on ? .3 : 1; c.strokeStyle = on ? '#ffe08a' : q.c; c.lineWidth = Math.max(on ? 4 : 1.1, l.w * s * (on ? 1.6 : 1)); if (l.dash) c.setLineDash([26 * s + 3, 20 * s + 3]);
-      c.beginPath(); if (l.side) { const y = (ay + by_) / 2 + (l.dash ? 0 : 0); c.moveTo(ax, ay); if (l.dash) c.bezierCurveTo(lerp(ax, bx, .3), ay + 330 * s, lerp(ax, bx, .7), by_ + 330 * s, bx, by_); else c.lineTo(bx, y); } else { const m = lerp(ay, by_, .62), tx = lerp(ax, bx, e), ty = lerp(ay, by_, e); c.moveTo(ax, ay); c.bezierCurveTo(ax, m, tx, lerp(ay, m, e), tx, ty); } c.stroke(); c.setLineDash([]);
+      const on = line && line.has(a.id) && line.has(q.id) && !l.side; c.globalAlpha = line && !on ? .3 : 1; c.strokeStyle = on ? '#ffe08a' : q.c; const lw = Math.min(26, Math.max(on ? 4 : 1.5, l.w * s * (on ? 1.6 : 1.25))); if (l.dash) c.setLineDash([26 * s + 3, 20 * s + 3]);
+      c.beginPath(); if (l.side) { const y = (ay + by_) / 2 + (l.dash ? 0 : 0); c.moveTo(ax, ay); if (l.dash) c.bezierCurveTo(lerp(ax, bx, .3), ay + 330 * s, lerp(ax, bx, .7), by_ + 330 * s, bx, by_); else c.lineTo(bx, y); } else { const m = lerp(ay, by_, .62), tx = lerp(ax, bx, e), ty = lerp(ay, by_, e); c.moveTo(ax, ay); c.bezierCurveTo(ax, m, tx, lerp(ay, m, e), tx, ty); }
+      if (!l.dash) { const k = c.strokeStyle; c.strokeStyle = '#0c1d19'; c.lineWidth = lw + Math.max(1.6, 9 * s); c.stroke(); c.strokeStyle = k; } c.lineWidth = lw; c.stroke(); c.setLineDash([]);
+      if (s > .09 && !l.side && !l.dash && e === 1) { const m = lerp(ay, by_, .62), L = Math.abs(by_ - ay) + Math.abs(bx - ax) * .7, n = Math.min(14, Math.floor(L / (150 * s))), z = 46 * s; for (let i = 1; i < n; i++) { const k = i / n, j = 1 - k, q0 = 3 * j * j * k, q1 = 3 * j * k * k, u = (j * j * j + q0) * ax + (q1 + k * k * k) * bx, v = j * j * j * ay + (q0 + q1) * m + k * k * k * by_; if (u < -40 || u > W + 40 || v < -40 || v > H + 40) continue; const sd = i % 2 ? 1 : -1; c.fillStyle = i % 3 ? '#86a47a' : '#b39a4a'; c.beginPath(); c.ellipse(u + sd * (z * .6 + lw / 2), v - z * .3, z * .62, z * .27, sd * -.6, 0, 7); c.fill(); } }
     }); c.globalAlpha = 1;
     // feuilles
     const lz = 58 * s; LV.forEach(l => { if (gmax < l.h.g + .7 || !vis(l.x, l.y, 60)) return; const z = l.z * s, x = X(l.x), y = Y(l.y), on = sel === l.id; c.globalAlpha = line && !on ? .35 : 1;
@@ -90,7 +114,7 @@ const TAP = (() => {
     N.forEach(n => {
       if (gmax < n.g || !vis(n.x, n.y, 200)) return; const w = CW * n.s * s, h = CH * n.s * s, x = X(n.x), y = Y(n.y), p = P[n.id], on = sel === n.id || (line && line.has(n.id)); c.globalAlpha = (line && !on ? .4 : 1) * clamp(gmax - n.g, 0, 1);
       if (w < 30) { rr(x - w / 2, y - h / 2, w, h, w * .22); c.fillStyle = on ? '#ffe08a' : '#f3ead2'; c.fill(); if (w > 5) { c.fillStyle = n.c; c.fillRect(x - w / 2 + w * .12, y - h * .36, w * .76, h * .2); } return; }
-      rr(x - w / 2, y - h / 2, w, h, w * .1); c.fillStyle = on ? '#fff3c9' : '#f8f1de'; c.fill(); c.lineWidth = Math.max(1.5, w * .028); c.strokeStyle = sel === n.id ? '#c25e00' : n.c; c.stroke();
+      rr(x - w / 2, y - h / 2, w, h, w * .1); c.fillStyle = on ? '#fff3c9' : '#f8f1de'; c.fill(); c.lineWidth = Math.max(1.5, w * .028); c.strokeStyle = sel === n.id ? '#c25e00' : n.c; c.stroke(); if (w > 60) { const i = w * .035; rr(x - w / 2 + i, y - h / 2 + i, w - 2 * i, h - 2 * i, w * .075); c.lineWidth = Math.max(1, w * .008); c.strokeStyle = '#b8923f'; c.stroke(); }
       const lab = w >= 74, r = lab ? w * .2 : w * .3; face(n.id, x, y - (lab ? h * .24 : 0), r, n.c); if (!lab) return; c.fillStyle = '#12261f'; c.textAlign = 'center'; c.textBaseline = 'middle'; const f = clamp(w * .135, 12, 27); txt(firstName(p) === '?' ? 'Prénom inconnu' : firstName(p), x, y + h * .06, w * .9, f, 700); txt(p.last || '', x, y + h * .06 + f * 1.15, w * .9, f * .92, 600);
       if (w > 96) { c.fillStyle = '#40534b'; txt([(p.birth || {}).y || (EST[n.id] ? 'vers ' + Math.round(EST[n.id] / 10) * 10 : ''), (p.death || {}).y].filter(Boolean).join(' – '), x, y + h * .06 + f * 2.35, w * .9, f * .84, 500); }
     }); c.globalAlpha = 1;
@@ -102,7 +126,7 @@ const TAP = (() => {
   }
   let ROWS = [];
   const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  const all = () => { const s = Math.min(W / (BOX[2] - BOX[0] + 560), H / (BOX[3] - BOX[1] + 560)); return { x: (BOX[0] + BOX[2]) / 2, y: (BOX[1] + BOX[3]) / 2, s }; };
+  const all = () => { const s = Math.min(W / (BOX[2] - BOX[0] + 2.1 * BB), H / (BOX[3] - BOX[1] + 2.1 * BB)); return { x: (BOX[0] + BOX[2]) / 2, y: (BOX[1] + BOX[3]) / 2, s }; };
   const lim = () => { V.s = clamp(V.s, all().s * .9, 2.4); V.x = clamp(V.x, BOX[0], BOX[2]); V.y = clamp(V.y, BOX[1], BOX[3]); };
   function flyTo(t, ms = 1200) { cancelAnimationFrame(fly); if (REDUCED) { V = t; redraw(); return; } const a = { ...V }, t0 = performance.now(); const st = n => { const k = clamp((n - t0) / ms, 0, 1), e = ease(k), s = Math.exp(lerp(Math.log(a.s), Math.log(t.s), e)), z = Math.abs(a.s / t.s - 1) < .01 ? e : (1 / a.s - 1 / s) / (1 / a.s - 1 / t.s); V = { x: lerp(a.x, t.x, z), y: lerp(a.y, t.y, z), s }; draw(); if (k < 1) fly = requestAnimationFrame(st); }; fly = requestAnimationFrame(st); }
   function zoom(k, x = W / 2, y = H / 2) { const mx = (x - W / 2) / V.s + V.x, my = (y - H / 2) / V.s + V.y; V.s *= k; lim(); V.x = mx - (x - W / 2) / V.s; V.y = my - (y - H / 2) / V.s; redraw(); }
@@ -116,7 +140,7 @@ const TAP = (() => {
   function pick(x, y) {
     const wx = (x - W / 2) / V.s + V.x, wy = (y - H / 2) / V.s + V.y; let best = null, bd = 26 / V.s;
     const f = (n, w, h) => { const d = Math.max(Math.abs(n.x - wx) - w / 2, Math.abs(n.y - wy) - h / 2, 0); if (d < bd || (d === bd && !best)) { bd = d; best = n; } }; N.forEach(n => f(n, CW * n.s, CH * n.s)); if (V.s > .3) LV.forEach(l => f(l, l.z, l.z));
-    if (!best) { choose(null); return; } if (CW * best.s * V.s < 40) { choose(best.id, true); return; } choose(best.id);
+    if (!best) { const a = ARM.find(q => Math.abs(q.bx - wx) < q.h * .5 && Math.abs(q.by - wy) < q.h * .62); if (a) { choose(a.id); flyTo({ x: a.x, y: a.y - 800, s: Math.min(W / 2600, .5) }); return; } choose(null); return; } if (CW * best.s * V.s < 40) { choose(best.id, true); return; } choose(best.id);
   }
   function size() { const r = cv.parentNode.getBoundingClientRect(); W = r.width; H = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; }
   let grown = false;
@@ -129,7 +153,7 @@ const TAP = (() => {
     bar.append(q, dl, btn('Voir tout', '', () => { choose(null); flyTo(all()); }), btn('Aller à nous', '', () => { choose(null); flyTo(near()); }));
     const leg = el('div', 'tapleg'); BRANCH.gp.forEach((g, i) => { if (!g || !by[g]) return; const b = btn('Branche ' + branchName(i), 'tag', () => { choose(g); flyTo({ x: by[g].x, y: by[g].y - 700, s: Math.min(W / 2600, .5) }); }); b.style.setProperty('--c', CLAIR[i]); leg.append(b); }); T.forEach((t, i) => { const b = btn(t.t, 'tag', () => { choose(null); flyTo({ x: t.x, y: t.y - 900, s: Math.min(W / 2600, .5) }); }); b.style.setProperty('--c', AUTRE[i % 3]); leg.append(b); });
     const wrap = el('div', 'tap'); cv = el('canvas', null, null, { tabindex: '0', role: 'img', 'aria-label': 'Tapisserie de toute la famille. Le champ au-dessus permet de trouver quelqu’un ; la page Chercher donne la liste.' }); cx = cv.getContext('2d'); const z = el('div', 'mapz glass'); z.append(btn('+', '', () => flyTo({ ...V, s: Math.min(2.4, V.s * 2) }, 350)), btn('−', '', () => flyTo({ ...V, s: Math.max(all().s, V.s / 2) }, 350))); z.firstChild.setAttribute('aria-label', 'Agrandir'); z.lastChild.setAttribute('aria-label', 'Réduire');
-    info = el('div', 'faninfo', null, { 'aria-live': 'polite' }); wrap.append(cv, el('div', 'weave'), z, info); box.append(bar, wrap, leg, el('p', 'fanp', `Les ${IDS.length.toLocaleString('fr-FR')} personnes de la famille sont ici. Nous sommes en bas, au pied de l’arbre, et chaque rang au-dessus est une génération plus ancienne. Les feuilles sont les frères, les sœurs, les oncles et les cousins.`));
+    info = el('div', 'faninfo', null, { 'aria-live': 'polite' }); wrap.append(cv, el('div', 'weave'), z, info); box.append(bar, wrap, leg, el('p', 'fanp', `Les ${IDS.length.toLocaleString('fr-FR')} personnes de la famille sont ici. Nous sommes en bas, au pied de l’arbre, et chaque rang au-dessus est une génération plus ancienne. Les feuilles sont les frères, les sœurs, les oncles et les cousins. ${D.blasons || 'Les blasons sont imaginés : ce ne sont pas d’anciennes armoiries.'} Touche un blason pour aller à sa branche.`));
     const near = () => { const s = SMALL() ? W / 1250 : Math.min(W / 1900, H / 2300, .6); return { x: 0, y: -(H / 2 - (SMALL() ? 130 : 150)) / s, s }; };
     gestes(cv, { pan: (dx, dy) => { cancelAnimationFrame(fly); V.x -= dx / V.s; V.y -= dy / V.s; lim(); redraw(); }, zoom: (k, x, y) => { cancelAnimationFrame(fly); zoom(k, x, y); }, tap: pick, moving: x => { cv.style.cursor = x ? 'grabbing' : 'grab'; } });
     requestAnimationFrame(() => {
@@ -138,5 +162,5 @@ const TAP = (() => {
       new ResizeObserver(() => { if (wrap.isConnected) { size(); redraw(); } }).observe(wrap); document.fonts && document.fonts.ready.then(redraw);
     });
   }
-  return { enter, fleurs: () => (tile || (tile = flowers())).toDataURL('image/jpeg', .85), stats: () => { build(); return { n: N.length, lv: LV.length, box: BOX }; } };
+  return { enter, fleurs: () => (tile || (tile = BROD.fond())).toDataURL('image/jpeg', .85), stats: () => { build(); return { n: N.length, lv: LV.length, box: BOX }; } };
 })();

@@ -1,7 +1,7 @@
 // ===================== Les époques : une pièce meublée par époque, une porte entre chaque =====================
-const PORTE = [.6875, .19318, .11364, .53693]; // place de la porte, la même dans les huit images
+const PORTE = [.6875, .19318, .11364, .53693]; // place de la porte, la même dans les neuf images
 // Lueurs vivantes : [x, y, rayon, couleur, force]
-const LUEUR = { rois: [[.215, .64, .2, '#ff8a2e', 1], [.54, .55, .06, '#ffc061', .7]], lumieres: [[.215, .66, .15, '#ff8a2e', 1], [.387, .09, .1, '#ffd48a', .5]], revolution: [[.945, .62, .09, '#ff7a24', 1], [.297, .5, .07, '#ffc061', .7]], restauration: [[.387, .475, .13, '#ffdc9a', .7]], empire2: [[.225, .66, .15, '#ff8a2e', 1], [.95, .48, .1, '#ffcf8c', .6], [.43, .07, .12, '#ffcf8c', .5]], republique: [[.12, .67, .07, '#ff7a24', 1], [.387, .23, .12, '#ffd48a', .4]], guerres: [[.38, .13, .16, '#ffcf8c', .5], [.12, .48, .07, '#ffb850', .8]], moderne: [[.478, .5, .08, '#a8e4ef', .9], [.17, .2, .1, '#ffd8a0', .4]] };
+const LUEUR = { rois: [[.215, .64, .2, '#ff8a2e', 1], [.54, .55, .06, '#ffc061', .7]], lumieres: [[.215, .66, .15, '#ff8a2e', 1], [.387, .09, .1, '#ffd48a', .5]], revolution: [[.945, .62, .09, '#ff7a24', 1], [.297, .5, .07, '#ffc061', .7]], restauration: [[.387, .475, .13, '#ffdc9a', .7]], empire2: [[.225, .66, .15, '#ff8a2e', 1], [.95, .48, .1, '#ffcf8c', .6], [.43, .07, .12, '#ffcf8c', .5]], republique: [[.12, .67, .07, '#ff7a24', 1], [.387, .23, .12, '#ffd48a', .4]], guerres: [[.38, .13, .16, '#ffcf8c', .5], [.12, .48, .07, '#ffb850', .8]], moderne: [[.478, .5, .08, '#a8e4ef', .9], [.17, .2, .1, '#ffd8a0', .4]], internet: [[.163, .46, .05, '#a9d0ff', .8], [.533, .5, .09, '#b9dcff', .7], [.23, .35, .035, '#ff7a45', .8], [.341, .08, .1, '#ffe6b8', .4]] };
 let roomI = null, moving = false;
 const PIC = {}; const piece = k => PIC[k] || (PIC[k] = ouvrir(D.pieces[k].src));
 function eraPhoto(i) { // une vraie photo de famille dans le cadre, si l'on en a une de l'époque
@@ -20,8 +20,9 @@ function enterRoom(i, porte) {
 function sceneNode(i) {
   const e = ERAS[i], sc = el('div', 'scene'), st = el('div', 'stage'), im = el('img', 'room', null, { alt: 'Intérieur imaginé : ' + e.n + ', ' + e.d }); im.draggable = false; piece(e.k).then(u => { im.src = u; }, () => {}); st.append(im);
   (LUEUR[e.k] || []).forEach(([x, y, r, c, f], n) => { const g = el('i', 'glow'); g.style.cssText = `left:${(x - r) * 100}%;top:${(y - r * 2.25) * 100}%;width:${r * 200}%;height:${r * 450}%;--g:${c};--f:${f};animation-delay:-${n * .7}s`; st.append(g); });
+  accrocher(st, e.k);
   const pi = D.pieces[e.k], pos = (n, [x, y, w, h]) => { n.style.cssText += `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%;`; return n; };
-  if (pi.cadre) { const m = eraPhoto(i), f = pos(el(m ? 'button' : 'span', 'cadre', null, m ? { type: 'button', 'aria-label': 'Agrandir : ' + m.cap } : {}), pi.cadre); if (m) { const p = el('img', null, null, { alt: '' }); p.src = m.th; f.append(p); f.addEventListener('click', () => openBox(m.id)); } else f.append(el('span', null, 'Une place pour une photo de famille')); st.append(f); }
+  if (pi.cadre) { const m = eraPhoto(i), f = pos(el(m ? 'button' : 'span', 'cadre', null, m ? { type: 'button', 'aria-label': 'Agrandir : ' + m.cap } : {}), pi.cadre); if (m) { const p = el('img', null, null, { alt: '' }); p.src = m.th; f.append(p); f.addEventListener('click', () => openBox(m.id)); } else f.append(el('span', null, SMALL() ? 'Ta photo ici' : 'Une place pour une photo de famille')); st.append(f); }
   if (i > 0) { // la porte vers l'époque d'avant : le battant est découpé dans l'image
     const q = ERAS[i - 1], [x, y, w, h] = PORTE, d = pos(el('button', 'pdoor', null, { type: 'button', 'aria-label': 'Pousser la porte : ' + q.n + ', ' + q.d }), PORTE), b = el('span', 'beyond'), l = el('span', 'leaf'); piece(q.k).then(u => { b.style.backgroundImage = `url(${u})`; }, () => {}); piece(e.k).then(u => { l.style.backgroundImage = `url(${u})`; }, () => {});
     l.style.backgroundSize = `${100 / w}% ${100 / h}%`; l.style.backgroundPosition = `${x / (1 - w) * 100}% ${y / (1 - h) * 100}%`; const t = el('span', 'plate'); t.append(el('b', null, q.n), el('small', null, q.d)); d.append(b, l, t); d.addEventListener('click', () => enterRoom(i - 1, true)); st.append(d);
@@ -33,7 +34,7 @@ function sceneNode(i) {
 }
 function renderRoom(i) {
   roomI = i; const e = ERAS[i], T = EPOQUE[e.k], v = $('#v-epoques'); v.textContent = ''; v.append(sceneNode(i));
-  const w = el('div', 'wrap rtext'); w.append(el('p', 'rcap', 'Touche les ronds blancs pour découvrir les objets' + (i ? ', ou pousse la porte pour remonter le temps.' : '. C’est la plus ancienne pièce : avant elle, les registres n’existent plus.')));
+  const w = el('div', 'wrap rtext'); w.append(el('p', 'rcap', 'Touche les ronds blancs pour découvrir les objets et les images aux murs pour les agrandir' + (i ? ', ou pousse la porte pour remonter le temps.' : '. C’est la plus ancienne pièce : avant elle, les registres n’existent plus.')));
   const bar = el('nav', 'eras', null, { 'aria-label': 'Choisir une époque' });
   ERAS.forEach((x, j) => { const b = el('button', null, null, { type: 'button' }); if (j === i) b.setAttribute('aria-current', 'true'); b.append(el('b', null, x.n), el('small', null, x.d)); b.addEventListener('click', () => j !== i && enterRoom(j)); bar.append(b); });
   const here = IDS.filter(id => eraIdx(id) === i), g = el('div', 'rcols'), l = el('div'), r = el('div');

@@ -36,11 +36,15 @@ def prepare(path, kind):
             im = ImageOps.exif_transpose(Image.open(path)).convert("RGB"); im.thumbnail((1920, 1920)); return im
     from PIL import ImageFilter
     im = ImageOps.autocontrast(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), cutoff=1)
-    w, h = im.size; k = min(1920 / w, 1920 / h)
+    w, h = im.size; k = 1920 / max(w, h)
+    if k < 1: k = min(1, DOC_MAX / max(w, h))  # une page d'archives garde sa définition d'origine, jusqu'à DOC_MAX
     im = im.resize((round(w * k), round(h * k)), Image.LANCZOS)
     if k > 1.05:
         im = im.filter(ImageFilter.UnsharpMask(radius=max(1, k / 2), percent=110, threshold=3))
     return im
+
+
+DOC_MAX = 2560  # plus grand côté d'un document publié, en pixels
 
 
 def encode(im, size, q):
@@ -83,10 +87,10 @@ def image_pretes(args):
     import hashlib
     path, kind = args
     st = os.stat(path); d = os.path.join(os.environ.get("ARBRE_CACHE") or os.path.join(HERE, ".cache_images")); os.makedirs(d, exist_ok=True)
-    c = os.path.join(d, hashlib.sha256(f"v2|{os.path.basename(path)}|{st.st_size}|{kind}".encode()).hexdigest()[:24])
+    c = os.path.join(d, hashlib.sha256(f"v3|{os.path.basename(path)}|{st.st_size}|{kind}".encode()).hexdigest()[:24])
     if not (os.path.exists(c + ".g") and os.path.exists(c + ".p")):
         im = prepare(path, kind)
-        gros, petit = (encode(im, 1920, 86), encode(im, 900, 72)) if kind == "photo" else (encode(im, 1700, 66), encode(im, 340, 56))
+        gros, petit = (encode(im, 1920, 86), encode(im, 900, 72)) if kind == "photo" else (encode(im, DOC_MAX, 74), encode(im, 680, 66))
         open(c + ".g", "wb").write(gros); open(c + ".p", "wb").write(petit)
     return open(c + ".g", "rb").read(), open(c + ".p", "rb").read()
 
@@ -225,7 +229,7 @@ def build_data(ged_path, preuves, store=None):
     used_docs = {m["doc"] for m in media if m["doc"]}
     docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
             for d in DOCS if d["id"] in used_docs}
-    return {"root": root_id, "title": st["title"] or "Notre famille", "email": st["email"], "people": people, "fams": fams,
+    return {"root": root_id, "title": st["title"] or "Notre famille", "email": st["email"], "blasons": st.get("blasons") or "", "people": people, "fams": fams,
             "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store), "pieces": pieces(store),
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 

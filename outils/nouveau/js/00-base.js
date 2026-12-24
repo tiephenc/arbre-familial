@@ -244,7 +244,8 @@ const ERAS = [
   { k: 'empire2', n: 'Napoléon III', d: '1848 à 1869', a: 1848, b: 1869, ill: 'glaneuses' },
   { k: 'republique', n: 'La Belle Époque', d: '1870 à 1913', a: 1870, b: 1913, ill: 'moissonneurs' },
   { k: 'guerres', n: 'Les deux guerres', d: '1914 à 1945', a: 1914, b: 1945, media: 1 },
-  { k: 'moderne', n: 'De 1946 à nous', d: 'depuis 1946', a: 1946, b: 9999, media: 5 },
+  { k: 'moderne', n: 'Le temps de la télévision', d: '1946 à 1994', a: 1946, b: 1994, media: 5 },
+  { k: 'internet', n: 'Le temps d’Internet', d: 'depuis 1995', a: 1995, b: 9999, media: 1 },
 ];
 // Année de naissance, ou estimation à partir des proches (30 ans entre deux générations)
 const EST = {};

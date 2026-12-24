@@ -1,4 +1,4 @@
-"""Les huit pièces d'époque. Usage : python pieces.py <pièce> <sortie.png> [largeur] [échantillons]
+"""Les neuf pièces d'époque. Usage : python pieces.py <pièce> <sortie.png> [largeur] [échantillons]
 Les coordonnées de la porte et du cadre sont écrites à côté (<sortie>.json)."""
 import sys, os, json, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -380,6 +380,66 @@ def moderne():
     tapis_sol(2.5, 1.55, (-1.35, -2.0), M.bruit(tp, 14))
     vo = mat("voilage", "#e9a24a", .85, sheen=.3, sss=.1); [rideau(.7, 2.35, (-DEMI + .14, yv, .08), vo, 7, .055, (0, 0, 90)) for yv in (-.7, -2.85)]; tube([(-DEMI + .13, -.3, 2.47), (-DEMI + .13, -3.3, 2.47)], .014, al, courbe=False)
     tableau(None, .56, .84, 1.93, bl, .05, x=.72); return dict(expo=.0, ambiance=("#e6ecf4", .35), jour=("#fff6ea", 40))
+
+
+# ---------------------------------------------------------------- depuis 1995
+def image_ecran(genre, px=640):
+    """Images d'écran dessinées ici : un bureau d'ordinateur et un jeu de plateforme (aucune marque)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    h = px * 3 // 4 if genre == "bureau" else px * 9 // 16; k = px / 640
+    t = np.linspace(0, 1, h)[:, None, None]; a = (np.array(M.rgb("#2f7fd6")) * (1 - t) + np.array(M.rgb("#cfe8fb")) * t).repeat(px, 1).astype("uint8"); im = Image.fromarray(a); d = ImageDraw.Draw(im); r = lambda *v: [int(x * k) for x in v]
+    nu = Image.new("L", im.size); dn = ImageDraw.Draw(nu); [dn.ellipse(r(x, y, x + l, y + l * .3), fill=210) for x, y, l in ((40, 70, 150), (110, 50, 120), (380, 95, 170), (470, 70, 120))]; im.paste("#ffffff", (0, 0), nu.filter(ImageFilter.GaussianBlur(9 * k)))
+    if genre == "bureau":
+        d.ellipse(r(-220, 300, 520, 800), fill="#5fae3a"); d.ellipse(r(200, 330, 980, 860), fill="#4b9a2f")
+        for j, c in enumerate(("#f3d36b", "#e8eef4", "#7fb7e8", "#d8644a")): d.rounded_rectangle(r(24, 24 + j * 74, 62, 62 + j * 74), r(6)[0], fill=c); d.rectangle(r(20, 70 + j * 74, 66, 76 + j * 74), fill="#ffffff")
+        d.rounded_rectangle(r(170, 90, 560, 370), r(8)[0], fill="#f4f6f8", outline="#1f55b5", width=r(4)[0]); d.rectangle(r(172, 92, 558, 120), fill="#2a66cf"); [d.rectangle(r(530 - j * 24, 98, 546 - j * 24, 114), fill=c) for j, c in enumerate(("#d9482b", "#9fc0f0", "#9fc0f0"))]
+        d.rectangle(r(186, 130, 544, 150), fill="#ffffff", outline="#9aa7b5"); d.rectangle(r(186, 164, 300, 262), fill="#e58a3a"); [d.rectangle(r(316, 168 + j * 20, 540 - (j * 37) % 70, 176 + j * 20), fill="#8b97a5") for j in range(5)]; [d.rectangle(r(186, 284 + j * 20, 530 - (j * 53) % 120, 292 + j * 20), fill="#a9b4c0") for j in range(4)]
+        d.rectangle(r(0, 450, 640, 480), fill="#2458c4"); d.rounded_rectangle(r(-10, 450, 90, 480), r(12)[0], fill="#3f9b3a"); d.rectangle(r(540, 450, 640, 480), fill="#1a8fe0")
+    else:
+        d.ellipse(r(-60, 200, 260, 460), fill="#4aa34a"); d.ellipse(r(260, 220, 640, 520), fill="#3d8f46"); d.rectangle(r(0, 300, 640, 360), fill="#b5672c"); d.rectangle(r(0, 292, 640, 306), fill="#6ccf4a")
+        for x, y, n in ((90, 220, 3), (330, 170, 4), (520, 230, 2)): [d.rectangle(r(x + j * 32, y, x + j * 32 + 30, y + 28), fill="#e0a13a", outline="#7a4a12", width=r(3)[0]) for j in range(n)]
+        [d.ellipse(r(x, y, x + 20, y + 24), fill="#ffd83a", outline="#b98512", width=r(2)[0]) for x, y in ((345, 130), (377, 130), (409, 130), (441, 130), (200, 262))]; d.ellipse(r(230, 236, 262, 268), fill="#e2453a"); d.rounded_rectangle(r(232, 262, 262, 294), r(6)[0], fill="#3559d8")
+    return np.asarray(im)
+
+
+def ecran(genre, l, h, loc, rot=(0, 0, 0), force=1.1):
+    img = image_ecran(genre); m = bpy.data.materials.new("ecran"); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; t = N.new("ShaderNodeTexImage"); hh, w = img.shape[:2]; im = bpy.data.images.new("ecran", w, hh); px = np.ones((hh, w, 4), np.float32); px[..., :3] = img[::-1, :, :3] / 255
+    im.pixels.foreach_set(px.ravel()); im.pack(); t.image = im; b = N["Principled BSDF"]; b.inputs["Base Color"].default_value = (.01, .01, .01, 1); b.inputs["Roughness"].default_value = .12; L.new(t.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = force
+    o = objet("ecran", [(-l / 2, 0, 0), (l / 2, 0, 0), (l / 2, 0, h), (-l / 2, 0, h)], [(0, 1, 2, 3)], m, loc, rot); uv = o.data.uv_layers.new(); [setattr(uv.data[i], "uv", c) for i, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1)))]
+
+
+def internet():
+    f = (-1.75, 1.7, .7, 1.55); bl = mat("blanc", "#f1efe9", .4); bou = lambda a="x": bois("#d9b483", "#b98a55", a, .38, .25); gr = mat("gris", "#c9c8c0", .42, bruit=.05); no = mat("noir", "#17181b", .35, coat=.4); al = mat("alu", "#c9cdd2", .28, 1); ver = mat("anis", "#a4c13a", .85, sheen=.5); tu = mat("turquoise", "#1f8f98", .85, sheen=.5); ora = mat("orange vif", "#e8742a", .5)
+    piece(mat("mur bleu", "#a9c8d6", .88, relief=.05, grain=60), motif("stratifie", M.parquet("#d3ab78", n=7), (1.7, 1.2), .32, .1, .25, "sol"), mat("plafond", "#f3f2ee", .9), bl, None, cote=mat("mur clair", "#eef0ea", .88), fenetre=f); croisee(f, bl, "#dcecf8", 150, 2, 1); porte(mat("porte bouleau", "#e3c79a", .38, coat=.25), bl, al, "panneaux")
+    with Lot((-2.55, -.48, 0)):  # le coin de l'ordinateur
+        boite(1.75, .78, .035, (0, 0, .73), bou(), biseau=.006); [boite(.035, .72, .73, (s * .84, 0, 0), bou("z")) for s in (-1, 1)]; boite(1.66, .02, .35, (0, .34, .36), bou()); boite(.62, .34, .02, (-.05, -.33, .64), bou()); boite(1.75, .26, .03, (0, .24, 1.3), bou()); [boite(.03, .26, .55, (s * .86, .24, .765), bou("z")) for s in (-1, 1)]
+        boite(.5, .44, .43, (-.08, .02, .86), gr, biseau=.035, seg=4); boite(.36, .3, .3, (-.08, .3, .92), gr, biseau=.06, seg=4); boite(.24, .24, .06, (-.08, .02, .8), gr, biseau=.02); tour([(.16, 0), (.17, .015), (.1, .035)], (-.08, .02, .765), gr); boite(.41, .02, .32, (-.08, -.205, .925), no, biseau=.012); ecran("bureau", .385, .295, (-.08, -.218, .938), force=1.25); lampe((-.08, -.45, 1.05), 1.6, "#9fc8ff", .12); boite(.02, .01, .01, (.13, -.203, .885), mat("voyant", "#4fd06a", emit="#4fff7a", force=6), biseau=0)
+        boite(.46, .16, .022, (-.08, -.4, .665), gr, (4, 0, 0), .006); [boite(.026, .024, .01, (-.29 + i * .031, -.345 - j * .03, .69 - j * .002), mat("touches", "#e6e4db", .5), (4, 0, 0), .003) for i in range(14) for j in range(4)]; boule(.032, (.24, -.4, .672), gr, (1, 1.5, .7)); tube([(.24, -.36, .68), (.25, -.2, .77), (.2, 0, .77)], .003, gr)
+        boite(.2, .46, .46, (.6, .02, .03), gr, biseau=.012); [boite(.155, .01, .042, (.6, -.212, .4 - j * .06), mat("lecteurs", "#dedcd3", .45), biseau=.002) for j in range(3)]; tour([(.014, 0), (.014, .008)], (.6, -.21, .19), mat("marche", "#4f8fd0", emit="#5fa8ff", force=2.5), (90, 0, 0)); [boite(.15, .004, .006, (.6, -.212, .08 + j * .014), no, biseau=0) for j in range(4)]
+        for s in (-.5, .36): boite(.1, .12, .2, (s, .0, .765), gr, biseau=.02); [tour([(r, 0), (r, .006)], (s, -.058, z), no, (90, 0, 0)) for r, z in ((.034, .82), (.018, .9))]
+        boite(.17, .13, .03, (.66, .05, .765), no, biseau=.008); [boule(.0045, (.61 + j * .02, -.017, .782), mat("diode", "#50e070", emit="#50ff80", force=9), n=8) for j in range(5)]; tube([(.72, .1, .78), (.8, .2, .8), (.82, .3, .5), (.82, .33, .1)], .004, mat("cable", "#d9d6cc", .5))  # le modem
+        for j in range(12): tour([(.06, 0), (.06, .0025)], (.66, -.22, .766 + j * .0028), mat("cd", ("#dfe6ee", "#bcd6f0", "#e9d9ef")[j % 3], .12, .9), n=40)
+        livres_debout(-.8, .2, 1.33, .62, ("#2f6fb0", "#e0a030", "#b8402f", "#3d8f62", "#6b4a8a"), .24); [boite(.125, .14, .011, (-.02, .2, 1.33 + j * .0125), mat("boitier", ("#20242b", "#c33b2f", "#2f6fb0", "#e6e6e6", "#e0a030", "#2e8f75")[j % 6], .2, coat=.5), (0, 0, (j * 7) % 9 - 4), .002) for j in range(13)]
+        x, y, z = .28, .2, 1.33; tour([(.05, 0), (.052, .01), (.032, .09), (.034, .1)], (x, y, z), al); tour([(.033, .1), (.046, .16), (.026, .34), (.026, .35)], (x, y, z), mat("lave", "#ff6a3a", .1, emit="#ff5a2a", force=1.7)); tour([(.028, .35), (.02, .41), (.001, .415)], (x, y, z), al); lampe((x, y - .14, z + .22), 1.8, "#ff7a45", .06); boite(.2, .02, .16, (.6, .2, 1.33), al, (-12, 0, 0), .004)
+    with Lot((-2.5, -1.45, 0), 158):  # chaise de bureau
+        [tube([(0, 0, .1), (.27 * math.cos(a), .27 * math.sin(a), .06)], .02, no, courbe=False) for a in np.arange(5) * 2 * math.pi / 5]; [boule(.03, (.28 * math.cos(a), .28 * math.sin(a), .03), no, n=12) for a in np.arange(5) * 2 * math.pi / 5]; cyl(.024, .34, (0, 0, .08), al); coussin(.48, .46, .09, (0, 0, .42), tu); tube([(0, .2, .44), (0, .3, .5), (0, .28, .7)], .018, no); coussin(.42, .4, .08, (0, .27, .62), tu, (84, 0, 0))
+    with Lot((.28, -.32, 0)):  # meuble de télévision, écran plat, console
+        boite(1.7, .44, .035, (0, 0, .42), bou()); boite(1.7, .44, .03, (0, 0, .06), bou()); boite(1.62, .4, .02, (0, 0, .24), bou()); [boite(.035, .42, .4, (s, 0, .03), bou("z")) for s in (-.83, -.28, .28, .83)]
+        boite(1.12, .07, .66, (0, .02, .56), al, biseau=.02); boite(1.06, .01, .6, (0, -.017, .59), no, biseau=.004); ecran("jeu", 1.0, .5625, (0, -.026, .61), force=1.15); tour([(.24, 0), (.24, .012), (.05, .025), (.05, .1)], (0, .02, .457), al, ech=(1, .6)); lampe((0, -.45, .9), 2.6, "#a9d4ff", .3)
+        boite(.3, .27, .06, (0, -.03, .26), no, biseau=.012); boite(.42, .3, .06, (-.56, -.02, .26), al, biseau=.006); boite(.42, .3, .07, (-.56, -.02, .09), no, biseau=.006); [boite(.014, .14, .19, (.33 + j * .0165, -.08, .09), mat("jeux", ("#1d6fb8", "#20242b", "#3c9a4f", "#c33b2f", "#e6e6e6")[(j * 3) % 5], .25, coat=.5), biseau=.001) for j in range(28)]; [boite(.014, .14, .19 - .02 * (j % 2), (.33 + j * .0165, -.08, .262), mat("films", ("#6b2f2f", "#20242b", "#2f4f6b", "#e0a030")[(j * 5) % 4], .25, coat=.5), biseau=.001) for j in range(19)]
+    with Lot((.05, -1.95, .015), 24): coussin(.15, .1, .04, (0, 0, 0), gr); [tour([(.02, 0), (.026, .02), (.028, .03)], (s * .035, -.01, .035), no) for s in (-1, 1)]; [boule(.032, (s * .075, -.04, .02), gr, (1, 1.4, .6)) for s in (-1, 1)]; tube([(0, .05, .02), (.1, .5, .008), (-.2, .9, .008), (0, 1.4, .1)], .005, no)
+    px = 420; tp = np.zeros((px, px, 3), "uint8") + np.array(M.rgb("#e9e6da"), "uint8"); yy, xx = np.mgrid[0:px, 0:px]
+    for cx, cy, r, c in ((110, 130, 88, "#a4c13a"), (110, 130, 52, "#e9e6da"), (285, 105, 60, "#e8742a"), (300, 285, 104, "#1f8f98"), (300, 285, 62, "#e9e6da"), (300, 285, 30, "#e8742a"), (120, 310, 66, "#1f8f98"), (120, 310, 30, "#a4c13a")): tp[np.hypot((xx - cx), (yy - cy)) < r] = M.rgb(c)
+    tapis_sol(2.5, 1.55, (-.45, -2.05), M.bruit(tp, 14))
+    pf = [(.0001, 0), (.36, .01), (.46, .08), (.47, .2), (.4, .36), (.24, .5), (.1, .58), (.03, .6), (.0001, .6)]; tour(pf, (-1.15, -1.9, .015), ver, n=48, ech=(1, .95)); tube([(-1.2, -1.9, .61), (-1.15, -1.9, .655), (-1.1, -1.9, .61)], .012, ver)  # pouf poire
+    tour([(.25, 0), (.27, .02), (.27, .26), (.25, .28)], (.95, -2.15, .015), ora); boite(.047, .1, .018, (.9, -2.2, .297), mat("mobile", "#3a4a6a", .3, coat=.6), (0, 0, 25), .008); boite(.034, .03, .002, (.908, -2.184, .3155), mat("mobile ecran", "#b9d98a", .2, emit="#b9e07a", force=1.3), (0, 0, 25), 0); boite(.19, .13, .012, (1.04, -2.1, .297), mat("revue", "#d8447a", .3), (0, 0, -18), .002)
+    with Lot((3.62, -.42, 0), -10):  # étagère à cases
+        w, n = .38, 5; [boite(.03, .36, n * w + .03, (s * w / 2 * 1, 0, 0), bl) for s in (-1, 1)]; [boite(w, .36, .03, (0, 0, k * w), bl) for k in range(n + 1)]; livres_debout(-.16, 0, .03 + 2 * w, .31, ("#e0a030", "#2f6fb0", "#b8402f", "#3d8f62"), .27); livres_debout(-.16, 0, .03 + 3 * w, .2, ("#6b4a8a", "#2e8f75", "#c33b2f"), .25); boite(.3, .3, .3, (0, -.01, .04), ora, biseau=.02); boite(.3, .3, .3, (0, -.01, .04 + w), tu, biseau=.02); boule(.09, (.02, 0, .12 + 4 * w), mat("globe", "#3f86c4", .25, coat=.8)); plante((0, 0, n * w + .03), bl, 9, .42, .05, "#4a8a3a")
+    with Lot((3.12, -1.35, 0), 62):  # trottinette pliante
+        boite(.52, .1, .02, (0, 0, .075), al, biseau=.006); boite(.4, .085, .003, (0, 0, .0955), no, biseau=0); [tour([(.012, -.012), (.05, -.012), (.052, 0), (.05, .012), (.012, .012)], (x, 0, .052), mat("roue", "#3aa0d8", .25, coat=.6), (90, 0, 0)) for x in (-.3, .33)]; tube([(.33, 0, .06), (.27, 0, .3), (.2, 0, .82)], .016, al, courbe=False); tube([(.2, -.17, .82), (.2, .17, .82)], .012, al, courbe=False); [tube([(.2, s * .1, .82), (.2, s * .18, .82)], .019, no, courbe=False) for s in (-1, 1)]; tube([(-.34, 0, .11), (-.26, 0, .12), (-.22, 0, .09)], .012, al)
+    x, y, z = -1.0, -1.75, 2.02; pa = mat("papier", "#fbf4e2", .9, emit="#ffe2b0", force=1.5); tour([(.0001 if k in (0, 28) else .27 * math.sin(math.pi * k / 28) * (1 - .035 * (k % 2)), .27 - .27 * math.cos(math.pi * k / 28)) for k in range(29)], (x, y, z - .02), pa, n=60); tube([(x, y, HAUT), (x, y, z + .5)], .005, bl, courbe=False); lampe((x, y - .1, z - .12), 26, "#ffdcae", .22)
+    vo = mat("rideau uni", "#f4f1e6", .85, sheen=.2, sss=.15); [rideau(.6, 2.35, (-DEMI + .14, yv, .08), vo, 7, .05, (0, 0, 90)) for yv in (-.62, -2.9)]; tube([(-DEMI + .13, -.3, 2.47), (-DEMI + .13, -3.3, 2.47)], .014, al, courbe=False)
+    tableau(None, 1.02, .68, 1.93, bl, .04, x=.28); return dict(expo=-.05, ambiance=("#e6eef6", .3), jour=("#fff8ee", 42))
 
 
 if __name__ == "__main__":
