@@ -71,9 +71,9 @@ function paquet(n) {
   return PAQ[n].p;
 }
 const octets = b => { const t = atob(b), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; };
-function ouvrir(src) {
+function ouvrir(src, type) {
   if (FULL[src]) return FULL[src];
-  const url = b => URL.createObjectURL(new Blob([b], { type: 'image/webp' }));
+  const url = b => URL.createObjectURL(new Blob([b], { type: type || 'image/webp' }));
   let p;
   if (src.startsWith('m/')) p = fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, window.__ARBRE_CLE, b.slice(12))).then(url);
   else if (src.startsWith('p:')) { const [, n, k] = src.split(':'); p = paquet(n).then(l => url(octets(l[k]))); }

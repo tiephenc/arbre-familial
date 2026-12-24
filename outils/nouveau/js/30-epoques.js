@@ -35,6 +35,7 @@ function sceneNode(i) {
 function renderRoom(i) {
   roomI = i; const e = ERAS[i], T = EPOQUE[e.k], v = $('#v-epoques'); v.textContent = ''; v.append(sceneNode(i));
   const w = el('div', 'wrap rtext'); w.append(el('p', 'rcap', 'Touche les ronds blancs pour découvrir les objets et les images aux murs pour les agrandir' + (i ? ', ou pousse la porte pour remonter le temps.' : '. C’est la plus ancienne pièce : avant elle, les registres n’existent plus.')));
+  const zik = MUSIQUE.barre(e.k); if (zik) w.append(zik);
   const bar = el('nav', 'eras', null, { 'aria-label': 'Choisir une époque' });
   ERAS.forEach((x, j) => { const b = el('button', null, null, { type: 'button' }); if (j === i) b.setAttribute('aria-current', 'true'); b.append(el('b', null, x.n), el('small', null, x.d)); b.addEventListener('click', () => j !== i && enterRoom(j)); bar.append(b); });
   const here = IDS.filter(id => eraIdx(id) === i), g = el('div', 'rcols'), l = el('div'), r = el('div');

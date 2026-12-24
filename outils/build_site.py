@@ -151,6 +151,20 @@ def pieces(store=None):
     return out
 
 
+def musiques(store=None):
+    """Une musique libre de droits par époque : nouveau/musiques/index.json donne le titre, les auteurs, la licence et la source."""
+    d = os.path.join(HERE, SITE_DIR, "musiques"); idx = os.path.join(d, "index.json")
+    if not os.path.exists(idx):
+        return {}
+    out = json.load(open(idx, encoding="utf-8"))
+    for v in out.values():
+        if "f" not in v:  # lue directement chez Wikimedia Commons quand on appuie sur le bouton
+            continue
+        raw = open(os.path.join(d, v.pop("f")), "rb").read()
+        v["src"] = store(raw) if store else "data:audio/mpeg;base64," + base64.b64encode(raw).decode()
+    return out
+
+
 def build_data(ged_path, preuves, store=None):
     """store(raw) -> chemin du fichier chiffré ; sans store (aperçu), les images restent dans la page."""
     root = G.load(ged_path)
@@ -230,7 +244,7 @@ def build_data(ged_path, preuves, store=None):
     docs = {d["id"]: {"t": d["titre"], "ref": d["ref"], "lien": d["lien"], "nature": d.get("nature", ""), "tr": d["tr"]}
             for d in DOCS if d["id"] in used_docs}
     return {"root": root_id, "title": st["title"] or "Notre famille", "email": st["email"], "blasons": st.get("blasons") or "", "people": people, "fams": fams,
-            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store), "pieces": pieces(store),
+            "sources": sources, "media": media, "hero": hero, "pistes": pistes, "docs": docs, "ctx": list(ctx_index), "illus": illustrations(store), "pieces": pieces(store), "musiques": musiques(store),
             "built": datetime.date.today().strftime("%d/%m/%Y")}
 
 

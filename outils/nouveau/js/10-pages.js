@@ -8,7 +8,7 @@ function go(view, arg, opts = {}) {
   const h = '#' + view + (arg ? '/' + arg : '');
   if (location.hash !== h && !opts.pop) setAddress(h, 'pushState');
   const apply = () => {
-    stopTalking();
+    stopTalking(); if (view !== 'epoques') MUSIQUE.eteindre();
     if (view !== 'fiche') lastList = view;
     $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
     VIEW = view; document.body.dataset.view = view;
@@ -79,7 +79,7 @@ function talkButton(text) {
   if (!window.speechSynthesis) return null;
   const b = btn('Écouter', 'quiet', () => {
     if (talking === b) return stopTalking();
-    stopTalking(); talking = b; b.textContent = 'Arrêter la lecture';
+    stopTalking(); MUSIQUE.eteindre(); talking = b; b.textContent = 'Arrêter la lecture';
     const u = new SpeechSynthesisUtterance(text()); u.lang = 'fr-FR'; u.rate = .92; u.onend = () => { if (talking === b) stopTalking(); };
     speechSynthesis.speak(u);
   });
