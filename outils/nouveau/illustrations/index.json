@@ -1,0 +1,132 @@
+{
+ "lenain": {
+  "f": "lenain.webp",
+  "t": "Famille de paysans dans un intérieur",
+  "a": "Le Nain, vers 1642"
+ },
+ "greuze": {
+  "f": "greuze.webp",
+  "t": "L’Accordée de village",
+  "a": "Jean-Baptiste Greuze, 1761"
+ },
+ "leleux": {
+  "f": "leleux.webp",
+  "t": "Noce bretonne à Scaër",
+  "a": "Adolphe Leleux, 1863"
+ },
+ "machecoul": {
+  "f": "machecoul.webp",
+  "t": "Le château de Machecoul",
+  "a": "Thomas Drake, vers 1850"
+ },
+ "nantes": {
+  "f": "nantes.webp",
+  "t": "Nantes vue de l’île Feydeau",
+  "a": "J. M. W. Turner, vers 1830"
+ },
+ "belleville": {
+  "f": "belleville.webp",
+  "t": "Belleville, les montagnes russes",
+  "a": "D’après Courvoisier, début du XIXe siècle, musée Carnavalet"
+ },
+ "conde": {
+  "f": "conde.webp",
+  "t": "La collégiale de Condé-sur-l’Escaut",
+  "a": "Albums de Croÿ, vers 1600"
+ },
+ "condeplan": {
+  "f": "condeplan.webp",
+  "t": "Plan de Condé fortifié",
+  "a": "Recueil des plans des places du Royaume, 1693"
+ },
+ "crespin": {
+  "f": "crespin.webp",
+  "t": "Crespin",
+  "a": "Albums de Croÿ, vers 1600"
+ },
+ "bruay": {
+  "f": "bruay.webp",
+  "t": "Bruay-sur-l’Escaut",
+  "a": "Albums de Croÿ, vers 1600"
+ },
+ "fresnes": {
+  "f": "fresnes.webp",
+  "t": "Fresnes-sur-Escaut",
+  "a": "Albums de Croÿ, vers 1600"
+ },
+ "glaneuses": {
+  "f": "glaneuses.webp",
+  "t": "Des glaneuses",
+  "a": "Jean-François Millet, 1857"
+ },
+ "moissonneurs": {
+  "f": "moissonneurs.webp",
+  "t": "La Paye des moissonneurs",
+  "a": "Léon Lhermitte, 1882"
+ },
+ "vigneron": {
+  "f": "vigneron.webp",
+  "t": "Le Vigneron",
+  "a": "Jean-François Millet, 1870"
+ },
+ "fileuse": {
+  "f": "fileuse.webp",
+  "t": "La Fileuse",
+  "a": "Jean-François Millet, 1869"
+ },
+ "charron": {
+  "f": "charron.webp",
+  "t": "Le charron",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "charpentier": {
+  "f": "charpentier.webp",
+  "t": "Le charpentier",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "cordonnier": {
+  "f": "cordonnier.webp",
+  "t": "Le cordonnier",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "marechal": {
+  "f": "marechal.webp",
+  "t": "Le maréchal-ferrant",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "potier": {
+  "f": "potier.webp",
+  "t": "Le potier",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "taillandier": {
+  "f": "taillandier.webp",
+  "t": "Le taillandier",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "orfevre": {
+  "f": "orfevre.webp",
+  "t": "L’orfèvre",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "tisserand": {
+  "f": "tisserand.webp",
+  "t": "Le tisserand",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "tonnelier": {
+  "f": "tonnelier.webp",
+  "t": "Le tonnelier",
+  "a": "J. F. Wentzel, 1847, BNU de Strasbourg"
+ },
+ "tailleur": {
+  "f": "tailleur.webp",
+  "t": "Le tailleur",
+  "a": "J. F. Wentzel, 1847"
+ },
+ "macon": {
+  "f": "macon.webp",
+  "t": "Tailleurs de pierre et maçons",
+  "a": "J. F. Wentzel, 1847"
+ }
+}
