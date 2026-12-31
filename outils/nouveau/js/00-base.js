@@ -155,12 +155,15 @@ const cropBox = (m, crop, size) => {
   const [cx, cy, s] = crop || [.5, .32, Math.min(1, m.h / m.w)], side = s * m.w, k = size / side;
   return { w: m.w * k, h: m.h * k, x: -(cx * m.w - side / 2) * k, y: -(cy * m.h - side / 2) * k };
 };
-// Médaillon : photo recadrée, ou initiales sur la couleur de la branche
+// Médaillon : photo recadrée, sinon portrait imaginé ou silhouette (09-portraits.js)
 function medal(p, cls) {
   const m = el('span', 'medal' + (cls ? ' ' + cls : ''), null, { 'aria-hidden': 'true' });
   m.style.setProperty('--b', branchColor(p.id));
   const ph = photoOf(p);
-  if (!ph) { m.textContent = initials(p); return m; }
+  if (!ph) {
+    const F = PORTRAIT.sorte(p.id) === 'imagine' && PORTRAIT.fiche(p.id), [x, y, s] = F && F.bebe ? [200, 300, 330] : F ? [200, 208, F.enfant ? 215 : 235] : [200, 222, 300], n = PORTRAIT.toileDe(p.id, cls === 'xl' ? 480 : cls === 'lg' ? 360 : 200);
+    n.style.cssText = `width:${40000 / s}%;height:${50000 / s}%;left:${-(x - s / 2) / s * 100}%;top:${-(y - s / 2) / s * 100}%`; m.classList.add('ph'); m.append(n); return m;
+  }
   // tout en % : le recadrage suit la taille du médaillon
   const b = cropBox(ph.m, ph.crop, 100);
   const im = el('img', null, null, { alt: '' });

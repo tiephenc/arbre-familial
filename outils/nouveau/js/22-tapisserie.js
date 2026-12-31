@@ -88,7 +88,7 @@ const TAP = (() => {
   function face(id, x, y, r, c) {
     const p = P[id], ph = photoOf(p); cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = BRANCH.of[id] != null ? branchColor(id) : '#4b5f58'; cx.fill();
     if (ph) { let im = IM[ph.m.id]; if (!im) { im = IM[ph.m.id] = new Image(); im.onload = redraw; im.src = ph.m.th; } if (im.complete && im.naturalWidth) { const b = cropBox({ w: im.naturalWidth, h: im.naturalHeight }, ph.crop, 2 * r); cx.clip(); cx.drawImage(im, x - r + b.x, y - r + b.y, b.w, b.h); cx.restore(); return; } }
-    cx.fillStyle = '#fff'; cx.font = `${r * .95}px "Young Serif", serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(initials(p), x, y + r * .05); cx.restore();
+    { const F = PORTRAIT.sorte(id) === 'imagine' && PORTRAIT.fiche(id), [X, Y, s] = F && F.bebe ? [200, 300, 330] : F ? [200, 208, 235] : [200, 222, 300], n = PORTRAIT.toile(id, 200), k = 2 * r / s; cx.clip(); cx.drawImage(n, x - X * k, y - Y * k, 400 * k, 500 * k); cx.restore(); }
   }
   function draw() {
     raf = 0; if (!W || !N) return; const c = cx, s = V.s; c.setTransform(dpr, 0, 0, dpr, 0, 0);

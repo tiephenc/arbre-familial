@@ -16,6 +16,7 @@ function go(view, arg, opts = {}) {
     $$('.nav [data-go], .dock [data-go]').forEach(b => b.dataset.go === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     $('#plus').toggleAttribute('data-on', ['carte', 'documents', 'partager'].includes(tab)); if ($('#plus').hasAttribute('data-on')) $('#plus').setAttribute('aria-current', 'true'); else $('#plus').removeAttribute('aria-current');
     if (ENTER[view]) ENTER[view](arg);
+    if (view === 'arbre' || view === 'chercher') { const w = $('#v-' + view); if (!$('.npt', w)) ($('.wrap', w) || w).append(el('p', 'npt', 'Les visages dessinés sont imaginés d’après l’époque, l’âge et le métier. Ce ne sont pas de vrais portraits.')); }
     if (!opts.keepScroll) scrollTo(0, 0);
     moveLens(from !== null);
   };
@@ -32,7 +33,7 @@ const btn = (label, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cl
 // Téléphone : les autres pages, dans une feuille qui monte du bas
 $('#plus').addEventListener('click', () => {
   const d = el('dialog', 'sheet glass'), l = el('div', 'sheet-l');
-  [['carte', 'La carte du monde', 'Les lieux où la famille a vécu'], ['documents', 'Les documents', 'Photos, cartes postales, actes anciens'], ['arbre', 'La tapisserie', 'Toute la famille en une image', 'tapisserie'], ['arbre', 'Les lignées', 'Chaque branche en quelques lignes', 'lignees'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction']].forEach(([g, t, s, a]) => { const b = el('button', null, null, { type: 'button' }); b.append(el('b', null, t), el('small', null, s)); b.addEventListener('click', () => { d.close(); go(g, a); }); l.append(b); });
+  [['carte', 'La carte', 'Le chemin de ta famille, époque par époque'], ['documents', 'Les documents', 'Photos, cartes postales, actes anciens'], ['arbre', 'La tapisserie', 'Toute la famille en une image', 'tapisserie'], ['arbre', 'Les lignées', 'Chaque branche en quelques lignes', 'lignees'], ['partager', 'Partager un souvenir', 'Une histoire, une photo, une correction']].forEach(([g, t, s, a]) => { const b = el('button', null, null, { type: 'button' }); b.append(el('b', null, t), el('small', null, s)); b.addEventListener('click', () => { d.close(); go(g, a); }); l.append(b); });
   d.append(l, btn('Fermer', 'quiet', () => d.close())); d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 });
 
@@ -134,15 +135,18 @@ ENTER.accueil = () => {
   }
   v.append(w);
 };
-function pickMe() {
-  const d = el('dialog', 'pick'), inp = el('input', null, null, { type: 'search', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom' }), ul = el('div', 'pick-l');
-  const fill = () => { ul.textContent = ''; const q = norm(inp.value.trim());
-    IDS.filter(id => (EST[id] || 0) > 1935 && !P[id].death && (!q || norm(fullName(P[id])).includes(q))).sort((a, b) => EST[b] - EST[a]).slice(0, 40).forEach(id => {
-      const c = card(id); c.removeAttribute('data-person'); c.addEventListener('click', () => { store.set('moi', id); d.close(); toast('Bonjour ' + firstName(P[id]) + NB + '!'); STEP.path = []; go(VIEW, null, { keepScroll: true }); }); ul.append(c); }); };
+// Choisir quelqu'un dans une petite fenêtre
+function choisirPersonne(question, aide, garder, choix) {
+  const d = el('dialog', 'pick'), inp = el('input', null, null, { type: 'search', placeholder: aide, 'aria-label': aide }), ul = el('div', 'pick-l');
+  const fill = () => { ul.textContent = ''; const q = norm(inp.value.trim()).split(/\s+/);
+    IDS.filter(id => garder(id) && q.every(m => norm(fullName(P[id])).includes(m))).sort((a, b) => (EST[b] || 0) - (EST[a] || 0)).slice(0, 40).forEach(id => {
+      const c = card(id); c.removeAttribute('data-person'); c.addEventListener('click', () => { d.close(); choix(id); }); ul.append(c); });
+    if (!ul.children.length) ul.append(el('p', null, 'Personne ne porte ce nom ici.')); };
   inp.addEventListener('input', fill); fill();
-  d.append(el('h2', null, 'Qui es-tu' + NB + '?'), inp, ul, btn('Fermer', 'quiet', () => d.close()));
+  d.append(el('h2', null, question), inp, ul, btn('Fermer', 'quiet', () => d.close()));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
+const pickMe = () => choisirPersonne('Qui es-tu' + NB + '?', 'Ton prénom', id => (EST[id] || 0) > 1935 && !P[id].death, id => { store.set('moi', id); toast('Bonjour ' + firstName(P[id]) + NB + '!'); STEP.path = []; go(VIEW, null, { keepScroll: true }); });
 
 // ===================== Recherche avec filtres =====================
 const FIL = {}; let shown = 40;
@@ -236,17 +240,28 @@ function docThumbs(id) {
   DOCG.filter(g => g.who.includes(id)).sort((a, b) => (a.kind === 'photo' ? 0 : 1) - (b.kind === 'photo' ? 0 : 1) || (a.year || 0) - (b.year || 0)).forEach(m => { g.append(docCard(m)); });
   return g;
 }
+// Le grand portrait de la fiche, dans un cadre de son époque, avec une légende claire
+function tableau(id) {
+  const p = P[id], s = PORTRAIT.sorte(id), y = EST[id], k = s === 'silhouette' ? 'nu' : y < 1790 ? 'or' : y < 1870 ? 'bois' : 'photo', f = el('figure', 'tab ' + k), c = el('div', 'tab-c'), t = el('figcaption', null, PORTRAIT.legende(id)); f.append(c, t);
+  if (s === 'photo') {
+    const ph = photoOf(p), b = cropBox(ph.m, ph.crop, 100), z = Math.max(1, 125 / b.h), w = b.w * z, h = b.h * z, x = clamp(b.x * z - 50 * (z - 1), 100 - w, 0), top = clamp(b.y * z + 6, 125 - h, 0), g = el('button', null, null, { type: 'button', 'aria-label': 'Agrandir la photo : ' + ph.m.cap }), im = el('img', null, null, { alt: '' });
+    im.style.cssText = `width:${w}%;height:${h / 1.25}%;left:${x}%;top:${top / 1.25}%`; im.src = ph.m.th; ouvrir(ph.m.src).then(u => { im.src = u; }, () => {}); g.append(im); g.addEventListener('click', () => openBox(ph.m.id)); c.append(g); return f;
+  }
+  const n = PORTRAIT.toileDe(id, 520); n.setAttribute('role', 'img'); n.setAttribute('aria-label', PORTRAIT.legende(id)); c.append(n);
+  if (EST[id] > 1890) f.append(btn(s === 'silhouette' && y > 1930 ? 'Envoyer une vraie photo' : 'J’ai une photo', 'link', () => { SHARE.who = id; SHARE.kind = 'photo'; go('partager'); }));
+  return f;
+}
 ENTER.fiche = id => {
   const v = $('#v-fiche'), p = P[id]; v.textContent = ''; if (!p) { go('chercher'); return; }
   const w = el('article', 'wrap fiche'); w.style.setProperty('--b', branchColor(id));
-  const head = el('header', 'fhead'), m = medal(p, 'xl'); m.style.viewTransitionName = 'p-' + id; head.append(m);
+  const head = el('header', 'fhead'), m = tableau(id); $('.tab-c', m).style.viewTransitionName = 'p-' + id; head.append(m);
   const ht = el('div'), rel = relPhrase(id); if (rel) ht.append(el('p', 'frel', rel));
   ht.append(el('h1', null, fullName(p)), el('p', 'lead', lifeSentence(p, true) || 'On ne connaît encore que son nom.'));
   const ci = confInfo(p), cf = el('p', 'conf ' + ci.cls); cf.append(el('b', null, ci.label), ' ' + ci.title); ht.append(cf);
   const act = el('div', 'acts'); act.append(btn('Voir dans l’arbre', 'main', () => { STEP.start(id); go('arbre', 'pas'); })); if (agesDe(id).length) act.append(btn('Imagine-toi à sa place', '', () => openVie({ id })));
   const story = () => [fullName(p), rel, lifeSentence(p, true), ...p.anec, ...p.fame, ...p.job, ...p.ctx.map(i => D.ctx[i])].filter(Boolean).join('. ').replace(/\.\./g, '.');
   const tb = talkButton(story); if (tb) act.append(tb);
-  { const c = [p.birth, p.death].find(x => x && x.ll && x.c); if (c) act.append(btn('Voir sur la carte', 'quiet', () => go('carte', encodeURIComponent(c.c)))); }
+  { const c = [p.birth, p.death].find(x => x && x.ll && x.c); if (countAnc(id) > 1) act.append(btn('Le chemin de ses ancêtres', 'quiet', () => go('carte', id))); else if (c) act.append(btn('Voir sur la carte', 'quiet', () => go('carte', encodeURIComponent(c.c)))); }
   act.append(btn('Ajouter un souvenir', 'quiet', () => { SHARE.who = id; go('partager'); })); ht.append(act); head.append(ht); w.append(head);
   const cols = el('div', 'fcols'), a = el('div'), b = el('div');
   if (p.fame.length) a.append(sec('Une personnalité connue', paras(p.fame)));
