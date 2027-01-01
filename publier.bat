@@ -11,7 +11,7 @@ echo   ----------------------
 echo   Le site est chiffré avec le mot de passe de la famille.
 echo   Utilise toujours le même mot de passe (sinon il faudra le redonner à tout le monde).
 echo.
-%PY% outils\build_site.py famille.ged preuves index.html --demander
+%PY% outils\build_site.py famille.ged preuves index.html --demander %SITE%
 if errorlevel 1 ( echo. & echo   Rien n'a été publié. & pause & exit /b 1 )
 echo.
 echo   Le site chiffré est prêt (index.html).

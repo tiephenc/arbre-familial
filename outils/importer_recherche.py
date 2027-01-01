@@ -46,11 +46,12 @@ def media_list(build_site):
     """Lit la liste MEDIA du build_site.py de la recherche sans l'exécuter."""
     if not os.path.exists(build_site):
         return []
-    tree = ast.parse(open(build_site, encoding="utf-8").read())
+    tree, out = ast.parse(open(build_site, encoding="utf-8").read()), []
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "MEDIA" for t in node.targets):
-            return ast.literal_eval(node.value)
-    return []
+        nom = getattr(node.targets[0], "id", "") if isinstance(node, ast.Assign) else ""
+        if nom == "MEDIA" or re.fullmatch(r"MEDIA_\w*EN_ATTENTE", nom):  # en attente : visible dans l'aperçu, jamais publié
+            out += [(*m[:4], nom != "MEDIA") for m in ast.literal_eval(node.value)]
+    return out
 
 
 def num(x):
@@ -102,7 +103,7 @@ def merge(cur, base, media, prev):
     # images de la recherche
     files = {o.get("FILE"): o for o in G.records(out, "OBJE")}
     added = 0
-    for fn, who, kind, cap in media:
+    for fn, who, kind, cap, attente in media:
         o = files.get(fn)
         if o is None:
             o = G.Node("OBJE", xref=G.new_id(out, "M"))
@@ -113,6 +114,7 @@ def merge(cur, base, media, prev):
             f = o.first("FILE"); t = f.first("TITL")
             if t is None: f.kids.append(G.Node("TITL", cap))
             else: t.val = cap
+        o.kids = [k for k in o.kids if k.tag != "_ATTENTE"] + ([G.Node("_ATTENTE", "Y")] if attente or "_RaddO" in fn else [])
         for pid in who:
             p = by.get(pid)
             if p is not None and p.tag == "INDI" and not any(G.ref(k.val) == o.xref for k in p.all("OBJE")):
@@ -182,9 +184,14 @@ def main():
     if len(sys.argv) > 2:  # zip des sources HD (hd/, dossiers/, SOURCES.md)
         hd = unzip(sys.argv[2]) if sys.argv[2].lower().endswith(".zip") else sys.argv[2]
         n += copy_tree(hd, PREUVES)
-    for f, dst in (("pistes.md", ROOT), (os.path.join("outils", "sources_docs.py"), HERE)):
+    for f, dst in (("pistes.md", ROOT), (os.path.join("outils", "sources_docs.py"), HERE), (os.path.join("outils", "lieux_coords.json"), HERE)):
         if os.path.exists(os.path.join(src, f)):
             shutil.copy2(os.path.join(src, f), os.path.join(dst, os.path.basename(f)))
+    # sources_docs.py lit parfois des fichiers voisins (branche_….py) : sans eux il ne se charge pas
+    outils = os.path.join(src, "outils")
+    for f in os.listdir(outils) if os.path.isdir(outils) else []:
+        if re.fullmatch(r"branches?_\w+\.py", f):
+            shutil.copy2(os.path.join(outils, f), os.path.join(HERE, f))
     os.makedirs(os.path.join(HERE, "recherche"), exist_ok=True)
     for f in ("build_gedcom.py", "make_dossiers.py", "ameliorer_images.py"):
         if os.path.exists(os.path.join(src, "outils", f)):

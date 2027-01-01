@@ -1,0 +1,74 @@
+{
+ "rois": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/41/Charpentier%2C_Te_Deum_%28Prelude%29.ogg/Charpentier%2C_Te_Deum_%28Prelude%29.ogg.mp3",
+  "t": "Prélude du Te Deum",
+  "a": "Marc-Antoine Charpentier, vers 1690",
+  "i": "Joué par Ian Dollins",
+  "l": "Licence libre CC0",
+  "lien": "https://commons.wikimedia.org/wiki/File:Charpentier%2C_Te_Deum_%28Prelude%29.ogg"
+ },
+ "lumieres": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/ff/Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga/Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga.mp3",
+  "t": "Le Printemps, extrait des Quatre Saisons",
+  "a": "Antonio Vivaldi, 1725",
+  "i": "Joué par John Harrison au violon",
+  "l": "Licence libre CC BY-SA 4.0",
+  "lien": "https://commons.wikimedia.org/wiki/File:Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga"
+ },
+ "revolution": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/30/La_Marseillaise.ogg/La_Marseillaise.ogg.mp3",
+  "t": "La Marseillaise",
+  "a": "Rouget de Lisle, 1792",
+  "i": "Enregistrement de Wikimedia Commons",
+  "l": "Domaine public",
+  "lien": "https://commons.wikimedia.org/wiki/File:La_Marseillaise.ogg"
+ },
+ "restauration": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/fc/Chopin_-_Nocturne_No._20_in_C-sharp_minor%2C_B._49_%28Frank_Levy%29.flac/Chopin_-_Nocturne_No._20_in_C-sharp_minor%2C_B._49_%28Frank_Levy%29.flac.mp3",
+  "t": "Nocturne en do dièse mineur",
+  "a": "Frédéric Chopin, 1830",
+  "i": "Joué par Frank Lévy au piano",
+  "l": "Domaine public",
+  "lien": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._20_in_C-sharp_minor%2C_B._49_%28Frank_Levy%29.flac"
+ },
+ "empire2": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7d/Jacques_Offenbach_-_Galop_Infernal_from_Orpheus_in_the_Underworld_%28Can_Can%29_%281858%29.ogg/Jacques_Offenbach_-_Galop_Infernal_from_Orpheus_in_the_Underworld_%28Can_Can%29_%281858%29.ogg.mp3",
+  "t": "Le galop d’Orphée aux Enfers, le « French cancan »",
+  "a": "Jacques Offenbach, 1858",
+  "i": "Enregistrement de Wikimedia Commons",
+  "l": "Domaine public",
+  "lien": "https://commons.wikimedia.org/wiki/File:Jacques_Offenbach_-_Galop_Infernal_from_Orpheus_in_the_Underworld_%28Can_Can%29_%281858%29.ogg"
+ },
+ "republique": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/aa/Satie_Gymnop%C3%A8die_n.1_DariaBaiocchi.wav/Satie_Gymnop%C3%A8die_n.1_DariaBaiocchi.wav.mp3",
+  "t": "Première Gymnopédie",
+  "a": "Erik Satie, 1888",
+  "i": "Jouée par Daria Baiocchi au piano",
+  "l": "Licence libre CC BY-SA 4.0",
+  "lien": "https://commons.wikimedia.org/wiki/File:Satie_Gymnop%C3%A8die_n.1_DariaBaiocchi.wav"
+ },
+ "guerres": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Tiger_Rag_-_Dixie_Players_-_United_States_Air_Force_Heritage_of_America_Band.mp3",
+  "t": "Tiger Rag, le jazz venu d’Amérique",
+  "a": "Original Dixieland Jass Band, 1917",
+  "i": "Joué par l’orchestre de l’armée de l’air américaine",
+  "l": "Domaine public",
+  "lien": "https://commons.wikimedia.org/wiki/File:Tiger_Rag_-_Dixie_Players_-_United_States_Air_Force_Heritage_of_America_Band.mp3"
+ },
+ "moderne": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/12/Loyalty_Freak_Music_-_13_-_Ghost_Surf_Rock.ogg/Loyalty_Freak_Music_-_13_-_Ghost_Surf_Rock.ogg.mp3",
+  "t": "Ghost Surf Rock, un rock à la façon des années 1960",
+  "a": "Loyalty Freak Music",
+  "i": "Morceau d’aujourd’hui, dans le style de l’époque",
+  "l": "Licence libre CC0",
+  "lien": "https://commons.wikimedia.org/wiki/File:Loyalty_Freak_Music_-_13_-_Ghost_Surf_Rock.ogg"
+ },
+ "internet": {
+  "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/8d/Drozerix_-_4_RNDD%21.flac/Drozerix_-_4_RNDD%21.flac.mp3",
+  "t": "4 RNDD!, une musique de jeu vidéo",
+  "a": "Drozerix",
+  "i": "Morceau électronique au son des premiers ordinateurs",
+  "l": "Licence libre CC0",
+  "lien": "https://commons.wikimedia.org/wiki/File:Drozerix_-_4_RNDD%21.flac"
+ }
+}

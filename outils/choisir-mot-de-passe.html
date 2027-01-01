@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mot de passe du site familial</title>
+<!-- S'ouvre sur l'ordinateur, sans Internet. Le mot de passe ne quitte jamais cette page : elle ne donne qu'un code de publication,
+     c'est-à-dire la clé du site chiffrée par le mot de passe. La clé du site est ajoutée au moment de préparer la page (voir build_site.py, SITE_CLE). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+body{margin:0;background:#e9efec;color:#12261f;font:20px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:620px;margin:0 auto;padding:40px 24px 80px}
+h1{font:700 38px/1.2 Cambria,Georgia,serif;margin:0 0 12px}label{display:block;font-weight:600;margin:22px 0 6px}
+input[type=password],input[type=text],textarea{box-sizing:border-box;width:100%;font:inherit;padding:12px 14px;border:2px solid #4b5f58;border-radius:12px;background:#fff;color:inherit}
+textarea{font:15px/1.5 Consolas,monospace;height:130px}button{font:600 20px "Segoe UI",system-ui,sans-serif;background:#0b574f;color:#fff;border:0;border-radius:99px;padding:14px 28px;margin-top:22px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #b8862b;outline-offset:2px}.voir{display:flex;gap:10px;align-items:center;font-weight:400}.voir input{width:22px;height:22px}
+#msg{font-weight:600;min-height:1.5em;margin:16px 0 0}#fin{margin-top:24px;padding:22px;background:#fbfdfc;border-radius:18px}#fin h2{font:700 26px Cambria,Georgia,serif;margin:0}
+</style></head><body><main>
+<h1>Le mot de passe de la famille</h1>
+<p>Écris ici le mot de passe que la famille utilisera. Tu peux garder l’ancien. Il reste sur ton ordinateur : la page ne fonctionne qu’ici et n’envoie rien.</p>
+<form id="f"><label for="a">Mot de passe</label><input id="a" type="password" autocomplete="off" spellcheck="false">
+<label for="b">Encore une fois, pour vérifier</label><input id="b" type="password" autocomplete="off" spellcheck="false">
+<label class="voir"><input id="v" type="checkbox"> Montrer ce que j’écris</label><p id="msg" role="status"></p><button id="go">Créer le code de publication</button></form>
+<section id="fin" hidden><h2>C’est prêt</h2><p>Copie ce code et colle-le dans notre conversation. Il ne révèle pas ton mot de passe.</p><textarea id="code" readonly aria-label="Code de publication"></textarea><button id="copie" type="button">Copier le code</button></section>
+</main><script>
+const CLE='__CLE__',ITER=__ITER__,$=i=>document.getElementById(i),b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),de=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+$('v').onchange=e=>{for(const i of['a','b'])$(i).type=e.target.checked?'text':'password'};
+$('f').onsubmit=async e=>{e.preventDefault();const p=$('a').value.trim().normalize('NFC').toLowerCase(),q=$('b').value.trim().normalize('NFC').toLowerCase(),m=$('msg');$('fin').hidden=true;
+ if(p.length<8){m.textContent='Il faut au moins 8 caractères. Quatre mots au hasard, c’est facile à retenir et solide.';return}
+ if(p!==q){m.textContent='Les deux mots de passe sont différents.';return}
+ $('go').disabled=true;m.textContent='Un instant…';
+ try{const s=crypto.getRandomValues(new Uint8Array(16)),i=crypto.getRandomValues(new Uint8Array(12)),k0=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']),
+  k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:ITER,hash:'SHA-256'},k0,{name:'AES-GCM',length:256},false,['encrypt']),w=await crypto.subtle.encrypt({name:'AES-GCM',iv:i},k,de(CLE));
+  $('code').value=[b64(s),b64(i),b64(w),ITER].join('.');$('fin').hidden=false;m.textContent=p.length<12?'Conseil : un mot de passe de 12 caractères ou plus protège mieux.':'';$('code').focus();$('code').select()}
+ catch(x){m.textContent='Cette page doit être ouverte dans Chrome ou Edge.'}$('go').disabled=false};
+$('copie').onclick=async()=>{$('code').select();try{await navigator.clipboard.writeText($('code').value)}catch(e){document.execCommand('copy')}$('copie').textContent='Code copié'};
+</script></body></html>

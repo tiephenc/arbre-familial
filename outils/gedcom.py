@@ -230,7 +230,24 @@ def person_view(indi):
         "famc": [ref(f.val) for f in indi.all("FAMC")],
         "fams": [ref(f.val) for f in indi.all("FAMS")],
         "obje": objs,
+        "metier": indi.get("_METIER"), "epoque": indi.get("_EPOQUE"), "classe": indi.get("_CLASSE"),
     }
+
+
+# Notes étiquetées par la recherche : « Contexte historique (…) : texte », « Anecdote (…) : texte »…
+ETIQUETTES = [("anec", re.compile(r"^Anecdotes?(?: \([^)]*\))? : ")),
+              ("job", re.compile(r"^Métier(?: \([^)]*\))? : ")), ("fame", re.compile(r"^Personnage connu : "))]
+
+
+def split_note(t):
+    """(étiquette, texte sans l'étiquette) ; étiquette « note » pour une note ordinaire."""
+    if t.startswith("Contexte historique (") and ") : " in t:
+        return "ctx", t.split(") : ", 1)[1]
+    for k, rx in ETIQUETTES:
+        m = rx.match(t)
+        if m:
+            return k, t[m.end():]
+    return "note", t
 
 
 def fam_view(fam):
@@ -243,7 +260,8 @@ def fam_view(fam):
 def obje_view(o):
     f = o.first("FILE")
     return {"id": o.xref, "file": f.val if f else "", "kind": (f.get("FORM", "TYPE") if f else "") or "document",
-            "cap": (f.get("TITL") if f else "") or o.get("TITL"), "accueil": o.get("_ACCUEIL") == "Y"}
+            "cap": (f.get("TITL") if f else "") or o.get("TITL"), "accueil": o.get("_ACCUEIL") == "Y",
+            "attente": o.get("_ATTENTE") == "Y", "lieu": o.get("_LIEU")}  # _ATTENTE : autorisation de diffusion pas encore reçue
 
 
 def source_view(s):
@@ -252,4 +270,6 @@ def source_view(s):
 
 def settings(root):
     head = root.first("HEAD")
-    return {"root": ref(head.get("_ROOT")) if head else "", "title": head.get("_TITRE") if head else ""}
+    return {"root": ref(head.get("_ROOT")) if head else "", "title": head.get("_TITRE") if head else "",
+            "blasons": head.get("_BLASONS") if head else "",
+            "email": head.get("_EMAIL") if head else ""}  # adresse qui reçoit les souvenirs de la famille
