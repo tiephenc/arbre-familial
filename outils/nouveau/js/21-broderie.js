@@ -72,5 +72,9 @@ const BROD = (() => {
   function ruban(c, t, u, v, f, max) { c.save(); c.font = `400 ${f}px "Young Serif", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; let w = c.measureText(t).width; if (max && w + f * 2.4 > max) { f *= max / (w + f * 2.4); c.font = `400 ${f}px "Young Serif", serif`; w = c.measureText(t).width; } const l = w / 2 + f * .7, h = f * .85, q = f * .9; c.lineJoin = 'round'; c.lineWidth = Math.max(1, f * .07); c.strokeStyle = '#6d4a30';
     for (const s of [-1, 1]) { c.fillStyle = '#cdb98a'; c.beginPath(); c.moveTo(u + s * (l - q * .5), v - h * .5); c.lineTo(u + s * (l + q * 1.3), v - h * .5); c.lineTo(u + s * (l + q * .8), v + h * .45); c.lineTo(u + s * (l + q * 1.3), v + h * 1.35); c.lineTo(u + s * (l - q * .5), v + h * 1.35); c.closePath(); c.fill(); c.stroke(); }
     c.fillStyle = C.ivoire; c.beginPath(); c.moveTo(u - l, v - h * .75); c.quadraticCurveTo(u, v - h * 1.15, u + l, v - h * .75); c.lineTo(u + l, v + h); c.quadraticCurveTo(u, v + h * .6, u - l, v + h); c.closePath(); c.fill(); c.stroke(); c.fillStyle = C.encre; c.fillText(t, u, v - f * .02); c.restore(); return l + q * 1.3; }
-  return { C, fond, bordure, coin, blason, bete, decor, ruban };
+  // ---- une fleur ou un brin de feuilles seuls, pied en bas : dans la tapisserie, chaque fleur est une personne
+  const SORTES = ['oeillet', 'ancolie', 'rosier', 'iris', 'pensee'];
+  const fleur = (i, c) => sprite('f' + i % 5 + c, x => { x.translate(28, 27); x.scale(.98, .98); FLEURS[SORTES[i % 5]](x, c); }, 56, 70, 2);
+  const brin = i => sprite('br' + i % 3, x => { x.translate(28, 62); for (let k = -1; k < 2; k++) feuille(x, 0, 0, 30 - Math.abs(k) * 5, -1.57 + k * (.55 + i % 3 * .12), i % 3 ? '#3d6a4e' : '#4c7a55'); }, 56, 70, 1);
+  return { fleur, brin, C, fond, bordure, coin, blason, bete, decor, ruban };
 })();
