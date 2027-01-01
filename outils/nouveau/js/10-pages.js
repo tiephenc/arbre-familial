@@ -9,6 +9,7 @@ function go(view, arg, opts = {}) {
   if (location.hash !== h && !opts.pop) setAddress(h, 'pushState');
   const apply = () => {
     stopTalking(); if (view !== 'epoques') MUSIQUE.eteindre();
+    if (view !== 'carte') CARTE.sortir();
     if (view !== 'fiche') lastList = view;
     $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
     VIEW = view; document.body.dataset.view = view;
@@ -136,14 +137,15 @@ ENTER.accueil = () => {
   v.append(w);
 };
 // Choisir quelqu'un dans une petite fenêtre
-function choisirPersonne(question, aide, garder, choix) {
+function choisirPersonne(question, aide, garder, choix, autre) {
   const d = el('dialog', 'pick'), inp = el('input', null, null, { type: 'search', placeholder: aide, 'aria-label': aide }), ul = el('div', 'pick-l');
   const fill = () => { ul.textContent = ''; const q = norm(inp.value.trim()).split(/\s+/);
     IDS.filter(id => garder(id) && q.every(m => norm(fullName(P[id])).includes(m))).sort((a, b) => (EST[b] || 0) - (EST[a] || 0)).slice(0, 40).forEach(id => {
       const c = card(id); c.removeAttribute('data-person'); c.addEventListener('click', () => { d.close(); choix(id); }); ul.append(c); });
     if (!ul.children.length) ul.append(el('p', null, 'Personne ne porte ce nom ici.')); };
   inp.addEventListener('input', fill); fill();
-  d.append(el('h2', null, question), inp, ul, btn('Fermer', 'quiet', () => d.close()));
+  if (autre) { autre.addEventListener('click', () => d.close()); d.classList.add('plus'); }
+  d.append(...[el('h2', null, question), autre, inp, ul].filter(Boolean), btn('Fermer', 'quiet', () => d.close()));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 const pickMe = () => choisirPersonne('Qui es-tu' + NB + '?', 'Ton prénom', id => (EST[id] || 0) > 1935 && !P[id].death, id => { store.set('moi', id); toast('Bonjour ' + firstName(P[id]) + NB + '!'); STEP.path = []; go(VIEW, null, { keepScroll: true }); });

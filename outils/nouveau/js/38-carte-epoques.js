@@ -39,3 +39,13 @@ const VEHICULE = {
   bateau: 'M3 15h18l-3 5H6zM12 15V3l7 9h-7M12 5l-6 7h6', avion: 'M12 2v20M12 9l9 5M12 9l-9 5M12 19l4 2.500M12 19l-4 2.500',
 };
 const vehicule = (e, km) => km > 900 ? (e >= 7 ? 'avion' : 'bateau') : e >= 7 ? 'voiture' : e >= 5 && km > 40 ? 'train' : e >= 1 && km > 90 ? 'diligence' : 'charrette';
+// Petits décors posés sur la carte [dessin, latitude, longitude] : ils donnent le ton de l'époque
+const DESSIN = {
+  voilier: 'M3 17h18l-3 4H6zM12 17V2M12 3c5 2 6 7 5 11h-5M12 5c-4 2-6 5-6 9h6', vapeur: 'M2 15h20l-3 5H5zM6 15v-4h10v4M9 11V6h3v5M10 4c1-2 3-1 4-2', moulin: 'M9 21l1-10h4l1 10zM12 9L5 3M12 9l7-6M12 9l7 6M12 9l-7 6', chateau: 'M3 21V9h4v4h10V9h4v12zM3 9l2-5 2 5M17 9l2-5 2 5M10 21v-4h4v4',
+  ballon: 'M12 2a7 7 0 0 1 7 7c0 4-4 6-5 8h-4c-1-2-5-4-5-8a7 7 0 0 1 7-7zM12 2c-3 3-3 11-1 15M12 2c3 3 3 11 1 15M10 19h4v3h-4z', clocher: 'M4 21v-7h9v7zM13 21V9h6v12zM13 9l3-7 3 7M15 12h2', train: 'M3 12h11V5h6v12H3zM6 12V7M5 7h2M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 4c0-2 2-1 3-3', eiffel: 'M5 22c4-5 6-11 7-21 1 10 3 16 7 21M8 16h8M9.500 10h5M9 22c1-4 5-4 6 0',
+  avion: 'M2 13l20-7-5 7 2 6-5-4-5 5-1-5zM8 15l9-9', eolienne: 'M12 10v12M12 10V2M12 10l7 4M12 10l-7 4M12 11.500a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3z', velo: 'M6 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM6 16l4-7h6l2 7M10 9l4 7H6M16 9l1-3h2', camion: 'M2 17V7h11v10zM13 10h5l4 4v3h-9M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+};
+const DECOR = {
+  rois: [['voilier', 46.5, -3.7], ['chateau', 47.5, 1.3], ['moulin', 48.6, -.6], ['voilier', 50, -1.8]], lumieres: [['voilier', 46.6, -3.6], ['ballon', 47.7, 3.2], ['moulin', 48.5, -.7], ['voilier', 50, -2]], revolution: [['voilier', 46.5, -3.7], ['moulin', 48.5, -.6], ['clocher', 47.5, 2.8], ['voilier', 50, -1.8]], restauration: [['vapeur', 46.5, -3.7], ['moulin', 48.5, -.6], ['ballon', 47.5, 3], ['voilier', 50, -1.8]],
+  empire2: [['vapeur', 46.5, -3.7], ['train', 47.9, .6], ['clocher', 47, 2.8], ['voilier', 50, -1.8]], republique: [['vapeur', 46.5, -3.7], ['eiffel', 48.2, 3.4], ['velo', 48.4, -.5], ['vapeur', 50, -1.8]], guerres: [['vapeur', 46.5, -3.7], ['train', 48.4, -.3], ['camion', 47.6, 3.2], ['vapeur', 50, -1.8]], moderne: [['voilier', 46.5, -3.7], ['avion', 48.9, -2.8], ['eiffel', 48.2, 3.4], ['camion', 47.2, .8]], internet: [['voilier', 46.5, -3.7], ['eolienne', 48.3, -.4], ['eiffel', 47.6, 3.4], ['avion', 50, -1.9]],
+};
