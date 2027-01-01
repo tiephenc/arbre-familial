@@ -9,7 +9,7 @@ function go(view, arg, opts = {}) {
   if (location.hash !== h && !opts.pop) setAddress(h, 'pushState');
   const apply = () => {
     stopTalking(); if (view !== 'epoques') MUSIQUE.eteindre();
-    if (view !== 'carte') CARTE.sortir();
+    if (view !== 'carte') CARTE.sortir(); if (view !== 'arbre') TAP.sortir();
     if (view !== 'fiche') lastList = view;
     $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
     VIEW = view; document.body.dataset.view = view;
@@ -173,7 +173,7 @@ function buildFilters() {
   more.append(el('summary', null, 'Métier, époque, branche, lieu'));
   const grid = el('div', 'fgrid');
   const sel = (k, all) => { const s = el('select', null, null, { id: 'f-' + k, 'data-all': all }); s.addEventListener('change', () => { FIL[k] = s.value; shown = 40; renderResults(); }); return s; };
-  grid.append(field('Métier', sel('job', 'Tous les métiers')), field('Époque de naissance', sel('era', 'Toutes les époques')), field('Branche', sel('br', 'Toute la famille')), field('Lieu', sel('place', 'Tous les lieux')));
+  grid.append(field('Métier', sel('job', 'Tous les métiers')), field('Époque de naissance', sel('era', 'Toutes les époques')), field('Famille', sel('br', 'Toute la famille')), field('Lieu', sel('place', 'Tous les lieux')));
   const yr = el('fieldset', 'fld yrs'); yr.append(el('legend', null, 'Né entre'));
   ['from', 'to'].forEach((k, i) => { const n = el('input', null, null, { type: 'number', inputmode: 'numeric', id: 'f-' + k, min: 1500, max: 2030, placeholder: i ? '1900' : '1600', 'aria-label': i ? 'Jusqu’en' : 'À partir de' }); n.value = FIL[k];
     n.addEventListener('input', () => { FIL[k] = n.value.length === 4 ? n.value : ''; shown = 40; renderResults(); }); if (i) yr.append(el('i', null, 'et')); yr.append(n); });
@@ -187,7 +187,7 @@ function fillSelect(k, vals, label, order) {
   keys.sort(order || ((a, b) => c[b] - c[a] || a.localeCompare(b, 'fr'))); s.textContent = '';
   s.append(new Option(s.dataset.all, '')); keys.forEach(x => s.append(new Option(label(x) + ' (' + c[x] + ')', x))); s.value = FIL[k];
 }
-const FLAB = { q: v => '« ' + v + ' »', job: v => v, era: v => ERAS[v].n, from: v => 'né à partir de ' + v, to: v => 'né jusqu’en ' + v, br: v => 'branche ' + branchName(v), place: v => v };
+const FLAB = { q: v => '« ' + v + ' »', job: v => v, era: v => ERAS[v].n, from: v => 'né à partir de ' + v, to: v => 'né jusqu’en ' + v, br: v => branchName(v), place: v => v };
 function renderResults() {
   fillSelect('job', matching('job').map(id => jobOf(P[id])), x => x);
   fillSelect('era', matching('era').map(eraIdx).filter(i => i >= 0), x => ERAS[x].n + ', ' + ERAS[x].d, (a, b) => a - b);

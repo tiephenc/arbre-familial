@@ -17,7 +17,7 @@ ENTER.documents = arg => {
   q.addEventListener('input', () => { DF.q = q.value; dshown = 48; draw(); }); f.addEventListener('submit', e => { e.preventDefault(); q.blur(); });
   const chips = el('div', 'chips', null, { role: 'group', 'aria-label': 'Sorte de document' });
   const sel = (k, all, opts) => { const s = el('select', null, null, { 'aria-label': all }); s.append(new Option(all, '')); opts.forEach(([a, b]) => s.append(new Option(b, a))); s.value = DF[k]; s.addEventListener('change', () => { DF[k] = s.value; dshown = 48; draw(); }); return s; };
-  const row = el('div', 'fgrid two'); row.append(sel('era', 'Toutes les époques', ERAS.map((e, i) => [String(i), e.n + ', ' + e.d])), sel('br', 'Toute la famille', BRANCH.gp.map((g, i) => [String(i), 'Branche ' + branchName(i)]).filter((x, i) => BRANCH.gp[i])));
+  const row = el('div', 'fgrid two'); row.append(sel('era', 'Toutes les époques', ERAS.map((e, i) => [String(i), e.n + ', ' + e.d])), sel('br', 'Toute la famille', BRANCH.gp.map((g, i) => [String(i), branchName(i)]).filter((x, i) => BRANCH.gp[i])));
   f.append(q, chips, row); const cnt = el('p', 'dcount', null, { 'aria-live': 'polite' }), grid = el('div', 'docs big'), more = btn('Voir la suite', '', () => { dshown += 72; draw(); });
   function draw() {
     const all = docMatch('type'), c = count(all.map(dtype)); chips.textContent = '';

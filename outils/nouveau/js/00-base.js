@@ -139,7 +139,7 @@ const viewer = () => { const v = store.get('moi', null); return v && P[v] ? v : 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // Phrase lisible : « Ton arrière-grand-père » ou « Arrière-grand-père de <prénom de la racine> »
 function relPhrase(xId) {
-  const me = viewer(), v = me || D.root;
+  const me = viewer(), v = me; if (!me) return ''; // sans savoir qui regarde, on ne prend personne pour centre
   const r = relation(xId, v);
   if (!r) return '';
   if (r.self) return me ? 'C’est toi' : '';

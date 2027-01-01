@@ -72,7 +72,7 @@ function renderFan() {
   const leg = el('div', 'branches');
   if (isTop) BRANCH.gp.forEach((g, i) => { if (!g) return; const b = el('button', 'branch', null, { type: 'button' }); b.style.setProperty('--b', BR_COL[i]);
     const ys = Object.keys(BRANCH.of).filter(x => BRANCH.of[x] === i && BRANCH.direct.has(x)).map(x => (P[x].birth || {}).y).filter(Boolean);
-    b.append(el('b', null, branchName(i)), el('span', null, BRANCH.total[i] + ' ancêtre' + (BRANCH.total[i] > 1 ? 's' : '') + (ys.length ? ', depuis ' + Math.min(...ys) : '')), el('small', null, 'Côté ' + (i < 2 ? 'du père' : 'de la mère')));
+    b.append(el('b', null, branchName(i)), el('span', null, BRANCH.total[i] + ' ancêtre' + (BRANCH.total[i] > 1 ? 's' : '') + (ys.length ? ', depuis ' + Math.min(...ys) : '')));
     b.addEventListener('click', () => { FAN.root = g; FAN.sel = null; morph(renderFan); }); leg.append(b); });
   else leg.append(btn('← Revenir à tout l’arbre', '', () => { FAN.root = null; FAN.sel = null; morph(renderFan); }));
   box.append(leg);

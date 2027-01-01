@@ -13,3 +13,5 @@ function gestes(c, on) {
   c.addEventListener('wheel', e => { e.preventDefault(); on.zoom(Math.exp(-clamp(e.deltaY, -140, 140) * (e.ctrlKey ? .012 : .0026)), ...at(e)); }, { passive: false });
   c.addEventListener('keydown', e => { const k = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] }[e.key]; if (k) { on.pan(...k); e.preventDefault(); } else if (e.key === '+' || e.key === '-') { const r = c.getBoundingClientRect(); on.zoom(e.key === '+' ? 1.4 : .7, r.width / 2, r.height / 2); } });
 }
+// Plein écran : le bloc remplit la fenêtre, et l'écran entier quand le navigateur le permet
+function ecranEntier(bloc, oui) { bloc.classList.toggle('plein', oui); document.body.classList.toggle('fixe', oui); const d = document.documentElement; try { const r = oui ? d.requestFullscreen && d.requestFullscreen() : document.fullscreenElement && document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* le bloc remplit quand même la fenêtre */ } }

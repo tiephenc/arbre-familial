@@ -7,24 +7,23 @@ const top = (o, n) => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, n);
 let LIG = null;
 function lignees() {
   if (LIG) return LIG; LIG = [];
-  const add = (id, i, titre) => {
+  const add = (id, i) => {
     const d = ancestorsDist(id), ids = [...d.keys()], sure = ids.filter(x => (P[x].birth || {}).y).sort((a, b) => P[a].birth.y - P[b].birth.y), vieux = sure[0];
     const pl = {}, ys = {}; ids.forEach(x => [P[x].birth, P[x].death].forEach(e => { const c = e && (e.c || ''); if (!c) return; pl[c] = (pl[c] || 0) + 1; if (e.y) { const a = ys[c] || (ys[c] = [9999, 0]); a[0] = Math.min(a[0], e.y); a[1] = Math.max(a[1], e.y); } }));
     const noms = count(ids.map(x => (P[x].last || '').replace(/\s*\(.*/, '')).filter(n => /^\p{L}/u.test(n))), jobs = count(ids.map(x => jobOf(P[x])).filter(j => JOBPL[j]));
     const fil = [id]; for (let c = id; ;) { const f = parentsOf(c)[0]; if (!f || !P[f] || fil.length > 20) break; fil.push(f); c = f; }
     const rare = ids.filter(x => P[x].fame.length || P[x].anec.length).sort((a, b) => P[b].fame.length - P[a].fame.length || (P[a].anec[0] || '').length % 7 - (P[b].anec[0] || '').length % 7);
-    LIG.push({ id, i, titre, ids, n: ids.length - 1, gen: Math.max(...d.values()) + 1, vieux, pl, ys, noms, jobs, fil, rare, docs: DOCG.filter(g => g.kind === 'document' && g.who.some(w => d.has(w))).length });
+    LIG.push({ id, i, ids, n: ids.length - 1, gen: Math.max(...d.values()) + 1, vieux, pl, ys, noms, jobs, fil, rare, docs: DOCG.filter(g => g.kind === 'document' && g.who.some(w => d.has(w))).length });
   };
-  const cote = ['le père de son père', 'la mère de son père', 'le père de sa mère', 'la mère de sa mère'], me = firstName(P[D.root]);
-  BRANCH.gp.forEach((g, i) => { if (g) add(g, i, cote[i]); });
-  parentsOf(D.root).filter(x => x && P[x]).forEach(p => [p, ...siblingsOf(p).map(s => s.id)].forEach(q => unionsOf(q).forEach(u => { if (u.sp && P[u.sp] && !parentsOf(D.root).includes(u.sp) && countAnc(u.sp) > 2) add(u.sp, null, null); })));
+  BRANCH.gp.forEach((g, i) => { if (g) add(g, i); });
+  parentsOf(D.root).filter(x => x && P[x]).forEach(p => [p, ...siblingsOf(p).map(s => s.id)].forEach(q => unionsOf(q).forEach(u => { if (u.sp && P[u.sp] && !parentsOf(D.root).includes(u.sp) && countAnc(u.sp) > 2) add(u.sp, null); })));
   return LIG;
 }
 function renderLignees() {
   const v = $('#treeLig'); v.textContent = ''; v.append(el('p', 'fanp', 'Chaque lignée en quelques lignes : d’où elle vient, ce qu’on y faisait, et jusqu’où on a pu remonter.'));
   lignees().forEach(L => {
     const p = P[L.id], a = el('article', 'lig'), nom = (p.last || '').replace(/\s*\(.*/, ''), t = el('div', 'lig-t'), S = []; a.style.setProperty('--b', L.i != null ? BR_COL[L.i] : '#4b5f58');
-    const h = el('header', 'lig-h'); h.append(medal(p, 'lg')); const hh = el('div'); hh.append(el('p', 'frel', L.titre ? cap(L.titre) + ', ' + fullName(p) : 'Famille alliée, ' + fullName(p)), el('h2', null, 'La lignée ' + nom)); h.append(hh); a.append(h);
+    const h = el('header', 'lig-h'); h.append(medal(p, 'lg')); const hh = el('div'); hh.append(el('p', 'frel', 'Famille'), el('h2', null, nom)); h.append(hh); a.append(h);
     const places = top(L.pl, 4), jobs = top(L.jobs, 4).map(j => JOBPL[j]);
     S.push(`${plural(L.n, 'ancêtre connu', 'ancêtres connus')}, sur ${plural(L.gen, 'génération')}.`);
     if (places.length) { const c = places[0], y = L.ys[c]; S.push(`La famille vit surtout à ${c}${y && y[1] - y[0] > 20 ? `, où l’on suit sa trace de ${y[0]} à ${y[1]}` : ''}${places.length > 1 ? `, puis à ${liste(places.slice(1))}` : ''}.`); }

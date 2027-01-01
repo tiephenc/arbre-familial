@@ -204,8 +204,7 @@ const CARTE = (() => {
 
   // ---------- Plein écran ----------
   function plein(oui) {
-    if (!boite || oui === pleinEcran) return; pleinEcran = oui; boite.classList.toggle('plein', oui); document.body.classList.toggle('fixe', oui); const b = $('.mplein', boite); b.lastChild.textContent = oui ? 'Réduire' : 'Plein écran'; b.setAttribute('aria-pressed', oui);
-    const d = document.documentElement; try { const r = oui ? d.requestFullscreen && d.requestFullscreen() : document.fullscreenElement && document.exitFullscreen(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* la carte remplit quand même la fenêtre */ }
+    if (!boite || oui === pleinEcran) return; pleinEcran = oui; ecranEntier(boite, oui); const b = $('.mplein', boite); b.lastChild.textContent = oui ? 'Réduire' : 'Plein écran'; b.setAttribute('aria-pressed', oui);
   }
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) plein(false); });
   addEventListener('keydown', e => { if (e.key !== 'Escape' || VIEW !== 'carte' || !$('#box').hidden || $('dialog[open]')) return; if (!panneau.hidden) fermer(); else if (jeu) finir(); else plein(false); });
